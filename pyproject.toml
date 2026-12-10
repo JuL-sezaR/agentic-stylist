@@ -32,3 +32,15 @@ torch = [
 torchvision = [
     { index = "pytorch-cu130" },
 ]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent", "src/tools", "src/eval"]

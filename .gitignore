@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project: datasets (licensed, never commit) and VLM response cache
+/data/
+.cache/
