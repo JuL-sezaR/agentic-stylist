@@ -35,7 +35,7 @@
   - **Why:** these numbers are 30% of our grade. They must be right.
   - **Done when:** `pytest` passes for all four metrics.
 
-- [ ] **(A) Choose the VLM backbone**
+- [X] **(A) Choose the VLM backbone**
   - **What:** test candidates on 10 sample prompts. Questions: does it return valid JSON reliably, how fast is it, does it fit in VRAM next to our other models? Candidates: Qwen3-VL-8B (fits the laptop), Qwen3.8-27B (check the quantized size, it is probably too big to share the GPU), Inkling 2 Small (594B parameters, hosted only, cannot run locally). Use only official model repos, not random re-uploads.
   - **Why:** the planner and critic depend on it. We also need to keep API costs at zero.
   - **Done when:** the decision is in `docs/decisions.md` and one function `ask(images, prompt, schema)` returns JSON with a disk cache.
