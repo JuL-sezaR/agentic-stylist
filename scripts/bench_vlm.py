@@ -4,6 +4,7 @@
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -58,10 +59,19 @@ CASES = [
 ]
 
 
+def _ps_url() -> str:
+    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").strip()
+    if not host.startswith(("http://", "https://")):
+        host = f"http://{host}"
+    return f"{host.rstrip('/')}/api/ps"
+
+
 def vram_gb(model: str) -> float:
-    with urllib.request.urlopen("http://localhost:11434/api/ps", timeout=30) as response:
-        loaded = json.load(response)["models"]
-    return next((m["size_vram"] / 1e9 for m in loaded if m["name"] == model), 0.0)
+    """Return VRAM usage in GiB for `model` from Ollama /api/ps."""
+    with urllib.request.urlopen(_ps_url(), timeout=30) as response:
+        loaded = json.load(response).get("models", [])
+    candidates = {model, f"{model}:latest"} if ":" not in model else {model}
+    return next((m["size_vram"] / (1024**3) for m in loaded if m.get("name") in candidates), 0.0)
 
 
 def main(models: list[str]) -> None:
@@ -71,7 +81,7 @@ def main(models: list[str]) -> None:
             Image.fromarray(getattr(skimage.data, name)()).save(folder / f"{name}.png")
 
         for model in models:
-            seconds, failures = [], []
+            seconds, failures = [], set()
             for number, (images, prompt, schema) in enumerate(CASES, 1):
                 start = time.perf_counter()
                 try:
@@ -79,13 +89,15 @@ def main(models: list[str]) -> None:
                                  model=model, cache_dir=folder / "cache")
                     print(f"  {number:2} {json.dumps(answer)[:150]}", flush=True)
                 except Exception as error:  # a benchmark records every failure and goes on
-                    failures.append(number)
+                    failures.add(number)
                     print(f"  {number:2} FAILED {type(error).__name__}: {error}"[:300], flush=True)
                 seconds.append(time.perf_counter() - start)
-            warm = sum(seconds[1:]) / len(seconds[1:])  # the first call includes model load
+            warm_samples = [s for idx, s in enumerate(seconds[1:], 2) if idx not in failures]
+            warm = sum(warm_samples) / len(warm_samples) if warm_samples else 0.0
+            first_call = seconds[0] if seconds else 0.0
             print(f"{model}: valid {len(CASES) - len(failures)}/{len(CASES)}, "
-                  f"first call {seconds[0]:.1f}s, then {warm:.1f}s average, "
-                  f"VRAM {vram_gb(model):.1f} GB\n")
+                  f"first call {first_call:.1f}s, then {warm:.1f}s average (valid calls), "
+                  f"VRAM {vram_gb(model):.1f} GiB\n")
 
 
 if __name__ == "__main__":
