@@ -15,7 +15,7 @@
   - **Why:** the report needs reproducible runs and an individual contribution statement. A clean structure now saves hours later. Datasets stay out of git because of their licences.
   - **Done when:** all three can clone, install and run a one-line import test.
 
-- [ ] **(B) Check the GPU setup**
+- [X] **(B) Check the GPU setup**
   - **What:** install a PyTorch build that supports the RTX 50-series (it needs a recent CUDA build, so check PyTorch's install page), run a small CUDA test, and note free VRAM.
   - **Why:** if the GPU stack is broken we find out on day 1, not in Week 4.
   - **Done when:** a script prints the GPU name and free VRAM and runs one tensor operation on the GPU.
