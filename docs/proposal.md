@@ -1,6 +1,6 @@
 # Agentic Stylist: a critic-guided agent for photo styling and editing
 
-**Team:** Sezer Aptourachman (agent lead), _name_ (vision tools), _name_ (evaluation and demo)
+**Team:** Sezer Aptourachman (agent lead), M. Doğukan Dinçoğuz (vision tools), _name_ (evaluation and demo)
 
 ## Problem
 
