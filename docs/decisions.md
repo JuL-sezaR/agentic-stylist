@@ -139,7 +139,8 @@ copying them fully does harm. At low strength it does not: `hist_match` at alpha
 - **Tuning:** `EDIT_WEIGHT` 0.5 and `TOLERANCE_SCALE` 1.0 were checked on dev ids 1 to 25 against
   expert C (`scripts/calibrate_critic.py`, `results/critic/calibration.csv`): they are the best of
   24 settings there. Ids 26 to 50 are held out. The differences between good settings are within
-  noise.
+  noise. The content and clipping limits are the week 2 ones, read off all 50 ids, so the held-out
+  half is not fully clean; the style scales and weights were fixed by hand and not tuned.
 - **Critic against the expert** (`results/critic/correlation.csv`, `results/critic_vs_truth.png`):
   the week 2 sliced distance has a mean per-image Spearman correlation of -0.11 with closeness to the
   expert (wrong sign), the new score +0.42 (+0.47 held out). The style term alone is still -0.08:
