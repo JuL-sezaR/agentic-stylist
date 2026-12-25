@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from skimage.data import astronaut, coffee
 
-from tools.color import hist_match, moment_match, param_edit
+from tools.color import hist_match, moment_match, ot_transfer, param_edit
 from tools.profile import build_style_profile, to_lab
 
 KNOBS = ("exposure", "contrast", "temperature", "tint", "saturation", "shadows", "highlights")
@@ -39,6 +39,7 @@ def tools(look):
     return [
         lambda image, alpha: hist_match(image, look, alpha),
         lambda image, alpha: moment_match(image, look, alpha),
+        lambda image, alpha: ot_transfer(image, look, alpha),
         lambda image, alpha: param_edit(image, alpha, exposure=2, contrast=1, shadows=-1),
     ]
 
@@ -67,14 +68,14 @@ def test_input_is_not_changed(photo, look):
     assert np.array_equal(photo, before)
 
 
-@pytest.mark.parametrize("match", [hist_match, moment_match])
+@pytest.mark.parametrize("match", [hist_match, moment_match, ot_transfer])
 def test_matching_a_photo_to_itself_changes_almost_nothing(match, photo):
     result = match(photo, profile_of(photo), 1)
 
     assert np.abs(result.astype(int) - photo).mean() < 1.5
 
 
-@pytest.mark.parametrize("match", [hist_match, moment_match])
+@pytest.mark.parametrize("match", [hist_match, moment_match, ot_transfer])
 def test_matching_moves_the_colour_means_to_the_references(match, photo, look):
     result = match(photo, look, 1)
 
@@ -127,3 +128,8 @@ def test_alpha_outside_0_to_1_is_refused(alpha, look):
     for tool in tools(look):
         with pytest.raises(ValueError):
             tool(flat(100), alpha)
+
+
+def test_ot_transfer_is_seeded(photo, look):
+    assert np.array_equal(ot_transfer(photo, look), ot_transfer(photo, look))
+    assert not np.array_equal(ot_transfer(photo, look), ot_transfer(photo, look, seed=1))

@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from skimage.data import astronaut, chelsea, coffee
 
-from tools.color import hist_match, moment_match, param_edit
+from tools.color import hist_match, moment_match, ot_transfer, param_edit
 from tools.profile import build_style_profile
 
 FIGS = Path(__file__).resolve().parents[1] / "docs" / "figs"
@@ -39,7 +39,7 @@ def main() -> None:
     photo, reference = astronaut(), coffee()
     look = build_style_profile([reference], embed=lambda images: np.ones((len(images), 1)))
     FIGS.mkdir(parents=True, exist_ok=True)
-    for tool in (hist_match, moment_match):
+    for tool in (hist_match, moment_match, ot_transfer):
         panels = [
             panel(photo, "before"),
             panel(tool(photo, look), f"{tool.__name__}, alpha 1"),

@@ -10,8 +10,8 @@ from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
 from agent import vlm
-from tools.color import hist_match, moment_match, param_edit
 from tools.profile import StyleProfile, colour_stats, lab_stats
+from tools.registry import apply_call
 from tools.schemas import HistMatch, MomentMatch, ParamEdit
 
 PROMPT = Path(__file__).resolve().parents[2] / "configs" / "prompts" / "b2.txt"
@@ -26,12 +26,7 @@ class Plan(BaseModel):
 
 def apply_calls(image: np.ndarray, calls: Sequence[Mapping], profile: StyleProfile) -> np.ndarray:
     for call in calls:
-        settings = {name: value for name, value in call.items() if name != "tool"}
-        if call["tool"] == "param_edit":
-            image = param_edit(image, **settings)
-        else:
-            match = {"hist_match": hist_match, "moment_match": moment_match}[call["tool"]]
-            image = match(image, profile, **settings)
+        image = apply_call(image, call, profile)
     return image
 
 

@@ -26,6 +26,13 @@ class MomentMatch(_Call):
     alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
 
 
+class OtTransfer(_Call):
+    """Sliced optimal transport of the photo's colours to the references': matches them jointly."""
+
+    tool: Literal["ot_transfer"]
+    alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
+
+
 class ParamEdit(_Call):
     """Global adjustment with photo-editor sliders; 0 leaves a slider neutral."""
 
