@@ -49,15 +49,22 @@ Ollama must be running. Answers are cached in `.cache/vlm/`; delete that folder 
 
 ## Layout
 
+Each folder has a README saying what goes in it.
+
 | Path | Contents | Owner |
 |------|----------|-------|
 | `src/agent` | VLM access, planner, loop | A |
 | `src/tools` | colour and edit tools | B |
-| `src/eval` | metrics, experiments | C |
+| `src/eval` | metrics, critic numbers, traces | C |
+| `app` | demo and trace viewer | C |
 | `configs` | experiment configs and prompts | all |
-| `scripts` | one-off commands (download, benchmark) | all |
+| `scripts` | one-off commands (download, benchmark, experiments) | all |
+| `splits` | dev, test and reference image IDs | C |
+| `notebooks` | exploration and plots | all |
+| `results` | metric tables and plots for the report | C |
 | `traces` | per-run agent traces | all |
-| `docs` | proposal, decisions, data licences | all |
+| `tests` | pytest tests | all |
+| `docs` | proposal, decisions, data licences, figures | all |
 | `data` | datasets, **never committed** (licences) | - |
 
 Dependencies are pinned in `uv.lock`. Add one with `uv add <name>` and commit both
