@@ -13,7 +13,8 @@ from tools.profile import BINS, LAB_RANGES, StyleProfile, check_image, to_lab
 from tools.schemas import RegionMatch
 
 MIN_SHARE = 0.02  # a smaller class has no histogram worth matching
-FEATHER = 0.01  # blur of the class edges, as a fraction of the long side
+FEATHER = 0.01  # radius of the edge filter, as a fraction of the long side
+EDGE = 1e-3  # lightness variance (of 0 to 1) above which the mask follows the image's edge
 
 
 def with_regions(
@@ -47,6 +48,22 @@ def _matched_to(source: np.ndarray, pixels: np.ndarray, hist: np.ndarray) -> np.
     return out
 
 
+def feathered(mask: np.ndarray, guide: np.ndarray) -> np.ndarray:
+    """The mask with soft borders that stay on the guide's edges (He et al. 2010, guided filter)."""
+    side = 2 * max(1, round(FEATHER * max(guide.shape))) + 1
+
+    def mean(values):
+        return cv2.boxFilter(values, -1, (side, side))
+
+    soft = mask.astype(np.float32)
+    guide_mean, soft_mean = mean(guide), mean(soft)
+    slope = (mean(guide * soft) - guide_mean * soft_mean) / (
+        mean(guide * guide) - guide_mean**2 + EDGE
+    )
+    offset = soft_mean - slope * guide_mean
+    return np.clip(mean(slope) * guide + mean(offset), 0, 1)
+
+
 def region_match(
     image: np.ndarray,
     profile: StyleProfile,
@@ -64,15 +81,17 @@ def region_match(
     labels = (segmenter or segmentation.segment)(image)
     source = to_lab(image)
     everywhere = _matched_to(source, source.reshape(-1, 3), profile.hist)
-    sigma = max(FEATHER * max(image.shape[:2]), 0.5)
+    guide = source[..., 0] / 100
     total, weights = np.zeros_like(source), np.zeros(source.shape[:2], np.float32)
     for number in np.unique(labels):
         mask = labels == number
         hist = profile.regions[number]
         usable = mask.mean() >= MIN_SHARE and hist.sum() > 0
         matched = _matched_to(source, source[mask], hist) if usable else everywhere
-        weight = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), sigma)
+        weight = feathered(mask, guide)
         total += weight[..., None] * matched
         weights += weight
-    blended = total / weights[..., None]
+    # a pixel the filter left with no class keeps the global match
+    covered = weights[..., None] > 1e-3
+    blended = np.where(covered, total / np.maximum(weights, 1e-3)[..., None], everywhere)
     return _from_lab(source + alpha * (blended - source))
