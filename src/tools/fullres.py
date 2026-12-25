@@ -50,7 +50,7 @@ def fit_lut(source: np.ndarray, result: np.ndarray, size: int = SIZE) -> np.ndar
         (np.concatenate(weights), (np.concatenate(rows), np.concatenate(columns))),
         shape=(len(at), size**3),
     )
-    step = sparse.diags([-1, 1], [0, 1], shape=(size - 1, size))
+    step = sparse.diags_array([-1.0, 1.0], offsets=[0, 1], shape=(size - 1, size))
     one = sparse.identity(size)
     steps = sparse.vstack(
         [

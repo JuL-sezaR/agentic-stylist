@@ -29,7 +29,7 @@ def _pipeline():
     from diffusers import EulerAncestralDiscreteScheduler, StableDiffusionInstructPix2PixPipeline
 
     pipe = StableDiffusionInstructPix2PixPipeline.from_pretrained(
-        MODEL_ID, revision=REVISION, torch_dtype=torch.float16
+        MODEL_ID, revision=REVISION, dtype=torch.float16
     )
     pipe.scheduler = EulerAncestralDiscreteScheduler.from_config(pipe.scheduler.config)
     pipe.set_progress_bar_config(disable=True)
