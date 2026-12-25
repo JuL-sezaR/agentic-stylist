@@ -14,6 +14,7 @@ MODEL = "qwen3.5:9b"  # check: docs/decisions.md
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192}
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "vlm"
+real_calls = 0  # requests this process sent to the model; cache hits do not count
 
 
 def _chat(body: dict) -> str:
@@ -34,12 +35,15 @@ def ask(
     *,
     model: str = MODEL,
     cache_dir: Path = CACHE_DIR,
+    keep_invalid: bool = False,
 ) -> dict:
     """Return the model's JSON answer, validated against `schema`.
 
     Images are sent in the order given. An answer that fails validation raises
-    pydantic.ValidationError and is not cached.
+    pydantic.ValidationError and is not cached, unless `keep_invalid`: a caller that scores the
+    failure (B2) must see it again on a re-run without a new call.
     """
+    global real_calls
     blobs = [Path(image).read_bytes() for image in images]
     shape = schema.model_json_schema()
     text = f"{prompt}\n\nAnswer with JSON that follows this schema:\n{json.dumps(shape)}"
@@ -58,11 +62,13 @@ def ask(
         return schema.model_validate_json(cached.read_text("utf-8")).model_dump()
 
     message = {**body["messages"][0], "images": [base64.b64encode(b).decode() for b in blobs]}
+    real_calls += 1
     content = _chat({**body, "messages": [message]})
-    answer = schema.model_validate_json(content).model_dump()
+    if not keep_invalid:
+        schema.model_validate_json(content)
 
     cache_dir.mkdir(parents=True, exist_ok=True)
     partial = cached.with_suffix(f".{os.getpid()}.tmp")
     partial.write_text(content, "utf-8")
     partial.replace(cached)
-    return answer
+    return schema.model_validate_json(content).model_dump()

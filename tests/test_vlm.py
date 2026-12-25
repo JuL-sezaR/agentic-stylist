@@ -68,3 +68,16 @@ def test_invalid_answer_raises_and_is_not_cached(tmp_path, monkeypatch):
         vlm.ask([], "warm?", Answer, cache_dir=tmp_path)
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_keep_invalid_caches_a_bad_answer_so_a_re_run_makes_no_call(tmp_path, monkeypatch):
+    made = []
+    monkeypatch.setattr(vlm, "_chat", lambda body: made.append(body) or '{"warm": "perhaps"}')
+    before = vlm.real_calls
+
+    for _ in range(2):
+        with pytest.raises(ValidationError):
+            vlm.ask([], "warm?", Answer, cache_dir=tmp_path, keep_invalid=True)
+
+    assert len(made) == 1
+    assert vlm.real_calls - before == 1
