@@ -1,0 +1,246 @@
+id,turn,edit,seed,leakage,clip_inside
+189893,1,no edit,0,0.0000,0.2288
+189893,1,"local_edit, masked",0,0.0000,0.3121
+189893,1,"editor, no mask",0,6.1842,0.3106
+189893,1,bad: +1 stop everywhere,0,18.5152,0.2325
+189893,1,MagicBrush target,0,1.7919,0.3205
+111376,1,no edit,0,0.0000,0.2503
+111376,1,"local_edit, masked",0,0.0000,0.2913
+111376,1,"editor, no mask",0,3.4785,0.2933
+111376,1,bad: +1 stop everywhere,0,15.5185,0.2381
+111376,1,MagicBrush target,0,0.9351,0.2702
+369969,1,no edit,0,0.0000,0.2356
+369969,1,"local_edit, masked",0,0.0000,0.2753
+369969,1,"editor, no mask",0,6.6240,0.2740
+369969,1,bad: +1 stop everywhere,0,21.4993,0.2368
+369969,1,MagicBrush target,0,0.8393,0.2748
+337180,1,no edit,0,0.0000,0.2100
+337180,1,"local_edit, masked",0,0.0000,0.2597
+337180,1,"editor, no mask",0,5.3810,0.2562
+337180,1,bad: +1 stop everywhere,0,11.8385,0.2212
+337180,1,MagicBrush target,0,1.6742,0.2765
+313345,1,no edit,0,0.0000,0.2943
+313345,1,"local_edit, masked",0,0.0000,0.3045
+313345,1,"editor, no mask",0,3.0617,0.3054
+313345,1,bad: +1 stop everywhere,0,15.9914,0.2773
+313345,1,MagicBrush target,0,0.6257,0.2640
+182759,1,no edit,0,0.0000,0.2330
+182759,1,"local_edit, masked",0,0.0000,0.2734
+182759,1,"editor, no mask",0,4.7494,0.2720
+182759,1,bad: +1 stop everywhere,0,9.2718,0.2313
+182759,1,MagicBrush target,0,1.3070,0.2488
+17320,1,no edit,0,0.0000,0.3078
+17320,1,"local_edit, masked",0,0.0000,0.3194
+17320,1,"editor, no mask",0,3.6799,0.3195
+17320,1,bad: +1 stop everywhere,0,17.8096,0.3120
+17320,1,MagicBrush target,0,1.0398,0.3135
+531495,1,no edit,0,0.0000,0.2253
+531495,1,"local_edit, masked",0,0.0000,0.2746
+531495,1,"editor, no mask",0,13.4570,0.2721
+531495,1,bad: +1 stop everywhere,0,21.5828,0.2272
+531495,1,MagicBrush target,0,1.6192,0.2458
+122927,1,no edit,0,0.0000,0.2712
+122927,1,"local_edit, masked",0,0.0000,0.2702
+122927,1,"editor, no mask",0,5.4695,0.2676
+122927,1,bad: +1 stop everywhere,0,14.5085,0.2566
+122927,1,MagicBrush target,0,1.4766,0.2710
+122896,1,no edit,0,0.0000,0.2367
+122896,1,"local_edit, masked",0,0.0000,0.2517
+122896,1,"editor, no mask",0,5.4208,0.2503
+122896,1,bad: +1 stop everywhere,0,18.7294,0.2471
+122896,1,MagicBrush target,0,1.1224,0.2722
+13914,1,no edit,0,0.0000,0.2737
+13914,1,"local_edit, masked",0,0.0000,0.2785
+13914,1,"editor, no mask",0,3.2218,0.2785
+13914,1,bad: +1 stop everywhere,0,17.8714,0.2750
+13914,1,MagicBrush target,0,1.6351,0.2711
+187866,1,no edit,0,0.0000,0.2337
+187866,1,"local_edit, masked",0,0.0000,0.2437
+187866,1,"editor, no mask",0,13.0672,0.2483
+187866,1,bad: +1 stop everywhere,0,15.9385,0.2341
+187866,1,MagicBrush target,0,1.4039,0.2255
+193680,1,no edit,0,0.0000,0.2549
+193680,1,"local_edit, masked",0,0.0000,0.2895
+193680,1,"editor, no mask",0,6.4318,0.2894
+193680,1,bad: +1 stop everywhere,0,15.3284,0.2482
+193680,1,MagicBrush target,0,1.9447,0.2077
+353915,1,no edit,0,0.0000,0.2527
+353915,1,"local_edit, masked",0,0.0000,0.2562
+353915,1,"editor, no mask",0,3.2918,0.2559
+353915,1,bad: +1 stop everywhere,0,11.6498,0.2482
+353915,1,MagicBrush target,0,0.6993,0.2651
+39480,1,no edit,0,0.0000,0.2108
+39480,1,"local_edit, masked",0,0.0000,0.2243
+39480,1,"editor, no mask",0,5.1322,0.2283
+39480,1,bad: +1 stop everywhere,0,20.0661,0.1974
+39480,1,MagicBrush target,0,0.9126,0.2218
+10546,1,no edit,0,0.0000,0.2218
+10546,1,"local_edit, masked",0,0.0000,0.2264
+10546,1,"editor, no mask",0,7.2528,0.2262
+10546,1,bad: +1 stop everywhere,0,23.6281,0.2247
+10546,1,MagicBrush target,0,0.9001,0.2773
+381112,1,no edit,0,0.0000,0.2815
+381112,1,"local_edit, masked",0,0.0000,0.2744
+381112,1,"editor, no mask",0,7.2684,0.2734
+381112,1,bad: +1 stop everywhere,0,17.9126,0.2969
+381112,1,MagicBrush target,0,1.0588,0.2642
+178928,1,no edit,0,0.0000,0.2482
+178928,1,"local_edit, masked",0,0.0000,0.2843
+178928,1,"editor, no mask",0,24.3342,0.2875
+178928,1,bad: +1 stop everywhere,0,6.5561,0.2466
+178928,1,MagicBrush target,0,0.6512,0.2337
+459272,1,no edit,0,0.0000,0.2221
+459272,1,"local_edit, masked",0,0.0000,0.2862
+459272,1,"editor, no mask",0,34.8544,0.3014
+459272,1,bad: +1 stop everywhere,0,7.4387,0.2276
+459272,1,MagicBrush target,0,0.6360,0.2758
+417832,1,no edit,0,0.0000,0.2491
+417832,1,"local_edit, masked",0,0.0000,0.2763
+417832,1,"editor, no mask",0,5.1540,0.2770
+417832,1,bad: +1 stop everywhere,0,16.6669,0.2409
+417832,1,MagicBrush target,0,1.3535,0.2860
+453302,1,no edit,0,0.0000,0.2100
+453302,1,"local_edit, masked",0,0.0000,0.2361
+453302,1,"editor, no mask",0,3.0268,0.2334
+453302,1,bad: +1 stop everywhere,0,15.8303,0.2094
+453302,1,MagicBrush target,0,0.8152,0.2243
+365258,1,no edit,0,0.0000,0.2028
+365258,1,"local_edit, masked",0,0.0000,0.2489
+365258,1,"editor, no mask",0,6.0861,0.2487
+365258,1,bad: +1 stop everywhere,0,17.2228,0.1933
+365258,1,MagicBrush target,0,1.3219,0.2634
+299200,1,no edit,0,0.0000,0.2467
+299200,1,"local_edit, masked",0,0.0000,0.2237
+299200,1,"editor, no mask",0,8.4709,0.2239
+299200,1,bad: +1 stop everywhere,0,17.3449,0.2385
+299200,1,MagicBrush target,0,1.4524,0.1933
+188612,1,no edit,0,0.0000,0.2246
+188612,1,"local_edit, masked",0,0.0000,0.2241
+188612,1,"editor, no mask",0,4.7290,0.2236
+188612,1,bad: +1 stop everywhere,0,15.3933,0.2237
+188612,1,MagicBrush target,0,1.3543,0.2139
+90192,1,no edit,0,0.0000,0.2414
+90192,1,"local_edit, masked",0,0.0000,0.2140
+90192,1,"editor, no mask",0,11.5176,0.2145
+90192,1,bad: +1 stop everywhere,0,14.1741,0.2201
+90192,1,MagicBrush target,0,1.3578,0.2160
+393243,1,no edit,0,0.0000,0.2462
+393243,1,"local_edit, masked",0,0.0000,0.2341
+393243,1,"editor, no mask",0,3.6277,0.2354
+393243,1,bad: +1 stop everywhere,0,13.9050,0.2516
+393243,1,MagicBrush target,0,0.8620,0.2180
+90145,1,no edit,0,0.0000,0.2607
+90145,1,"local_edit, masked",0,0.0000,0.3154
+90145,1,"editor, no mask",0,5.4232,0.3157
+90145,1,bad: +1 stop everywhere,0,18.8814,0.2652
+90145,1,MagicBrush target,0,1.5034,0.3078
+510027,1,no edit,0,0.0000,0.2271
+510027,1,"local_edit, masked",0,0.0000,0.2347
+510027,1,"editor, no mask",0,11.2757,0.2337
+510027,1,bad: +1 stop everywhere,0,18.3100,0.2144
+510027,1,MagicBrush target,0,2.1048,0.2628
+540816,1,no edit,0,0.0000,0.2431
+540816,1,"local_edit, masked",0,0.0000,0.2511
+540816,1,"editor, no mask",0,3.8425,0.2461
+540816,1,bad: +1 stop everywhere,0,23.9626,0.2353
+540816,1,MagicBrush target,0,1.2759,0.2567
+100558,1,no edit,0,0.0000,0.2822
+100558,1,"local_edit, masked",0,0.0000,0.2804
+100558,1,"editor, no mask",0,4.3322,0.2789
+100558,1,bad: +1 stop everywhere,0,16.5322,0.2923
+100558,1,MagicBrush target,0,1.2042,0.2433
+480489,1,no edit,0,0.0000,0.2602
+480489,1,"local_edit, masked",0,0.0000,0.2625
+480489,1,"editor, no mask",0,9.1293,0.2614
+480489,1,bad: +1 stop everywhere,0,17.6419,0.2518
+480489,1,MagicBrush target,0,0.6729,0.2544
+509416,1,no edit,0,0.0000,0.2118
+509416,1,"local_edit, masked",0,0.0000,0.2092
+509416,1,"editor, no mask",0,5.7492,0.2241
+509416,1,bad: +1 stop everywhere,0,17.3795,0.2026
+509416,1,MagicBrush target,0,1.9814,0.2242
+158548,1,no edit,0,0.0000,0.2579
+158548,1,"local_edit, masked",0,0.0000,0.2576
+158548,1,"editor, no mask",0,7.1724,0.2590
+158548,1,bad: +1 stop everywhere,0,20.2162,0.2560
+158548,1,MagicBrush target,0,1.9878,0.2774
+452122,1,no edit,0,0.0000,0.2742
+452122,1,"local_edit, masked",0,0.0000,0.2959
+452122,1,"editor, no mask",0,1.2765,0.2959
+452122,1,bad: +1 stop everywhere,0,21.6002,0.2682
+452122,1,MagicBrush target,0,0.2794,0.2906
+302107,1,no edit,0,0.0000,0.2231
+302107,1,"local_edit, masked",0,0.0000,0.2147
+302107,1,"editor, no mask",0,3.5982,0.2130
+302107,1,bad: +1 stop everywhere,0,17.8729,0.2156
+302107,1,MagicBrush target,0,0.5919,0.2297
+2585,1,no edit,0,0.0000,0.2409
+2585,1,"local_edit, masked",0,0.0000,0.2527
+2585,1,"editor, no mask",0,3.3661,0.2531
+2585,1,bad: +1 stop everywhere,0,10.5175,0.2412
+2585,1,MagicBrush target,0,0.9844,0.2647
+571790,1,no edit,0,0.0000,0.2322
+571790,1,"local_edit, masked",0,0.0000,0.2420
+571790,1,"editor, no mask",0,5.1966,0.2367
+571790,1,bad: +1 stop everywhere,0,19.1773,0.2356
+571790,1,MagicBrush target,0,1.4492,0.2403
+15653,1,no edit,0,0.0000,0.2224
+15653,1,"local_edit, masked",0,0.0000,0.2149
+15653,1,"editor, no mask",0,14.0053,0.2157
+15653,1,bad: +1 stop everywhere,0,17.8790,0.2241
+15653,1,MagicBrush target,0,0.9530,0.2601
+77596,1,no edit,0,0.0000,0.2368
+77596,1,"local_edit, masked",0,0.0000,0.2746
+77596,1,"editor, no mask",0,12.2868,0.2764
+77596,1,bad: +1 stop everywhere,0,17.4640,0.2488
+77596,1,MagicBrush target,0,1.4347,0.2347
+480776,1,no edit,0,0.0000,0.2368
+480776,1,"local_edit, masked",0,0.0000,0.2217
+480776,1,"editor, no mask",0,4.7447,0.2214
+480776,1,bad: +1 stop everywhere,0,17.5703,0.2267
+480776,1,MagicBrush target,0,1.2852,0.2605
+256884,1,no edit,0,0.0000,0.2084
+256884,1,"local_edit, masked",0,0.0000,0.2293
+256884,1,"editor, no mask",0,5.7048,0.2324
+256884,1,bad: +1 stop everywhere,0,16.2357,0.2083
+256884,1,MagicBrush target,0,1.4330,0.2323
+140513,1,no edit,0,0.0000,0.2587
+140513,1,"local_edit, masked",0,0.0000,0.2646
+140513,1,"editor, no mask",0,18.8208,0.2645
+140513,1,bad: +1 stop everywhere,0,20.6314,0.2666
+140513,1,MagicBrush target,0,1.9708,0.2466
+7996,1,no edit,0,0.0000,0.2324
+7996,1,"local_edit, masked",0,0.0000,0.2324
+7996,1,"editor, no mask",0,9.0163,0.2316
+7996,1,bad: +1 stop everywhere,0,16.1030,0.2182
+7996,1,MagicBrush target,0,2.3761,0.2381
+272405,1,no edit,0,0.0000,0.3014
+272405,1,"local_edit, masked",0,0.0000,0.2950
+272405,1,"editor, no mask",0,9.8381,0.2978
+272405,1,bad: +1 stop everywhere,0,17.4639,0.3009
+272405,1,MagicBrush target,0,2.0518,0.3227
+139276,1,no edit,0,0.0000,0.2357
+139276,1,"local_edit, masked",0,0.0000,0.2532
+139276,1,"editor, no mask",0,4.5152,0.2479
+139276,1,bad: +1 stop everywhere,0,13.8991,0.2352
+139276,1,MagicBrush target,0,1.3422,0.2482
+265748,1,no edit,0,0.0000,0.3080
+265748,1,"local_edit, masked",0,0.0000,0.3073
+265748,1,"editor, no mask",0,6.5427,0.3082
+265748,1,bad: +1 stop everywhere,0,10.5862,0.3137
+265748,1,MagicBrush target,0,1.1656,0.2254
+82679,1,no edit,0,0.0000,0.2265
+82679,1,"local_edit, masked",0,0.0000,0.2373
+82679,1,"editor, no mask",0,5.3274,0.2365
+82679,1,bad: +1 stop everywhere,0,17.8130,0.2293
+82679,1,MagicBrush target,0,1.1143,0.2683
+259097,1,no edit,0,0.0000,0.1972
+259097,1,"local_edit, masked",0,0.0000,0.2063
+259097,1,"editor, no mask",0,5.7443,0.2136
+259097,1,bad: +1 stop everywhere,0,16.3135,0.1803
+259097,1,MagicBrush target,0,1.5383,0.2132
+70952,1,no edit,0,0.0000,0.2207
+70952,1,"local_edit, masked",0,0.0000,0.2346
+70952,1,"editor, no mask",0,5.7789,0.2316
+70952,1,bad: +1 stop everywhere,0,10.6037,0.2252
+70952,1,MagicBrush target,0,1.1510,0.2429
