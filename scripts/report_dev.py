@@ -16,7 +16,18 @@ from eval import runner
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-SYSTEMS = ("b0", "b1", "b1_low", "b2", "agent", "grid")
+# agent_start is the system in use; agent is week 3's (cost from the input), start_only is
+# agent_start without its loop
+SYSTEMS = (
+    "b0", "b1", "b1_low", "b2", "grid", "agent",
+    "start_only", "agent_hist", "agent_start", "agent_start_steer",
+)
+AGENT = "agent_start"
+PAIRS = (
+    (AGENT, "b0"), (AGENT, "b2"), (AGENT, "b1_low"), (AGENT, "start_only"), (AGENT, "agent"),
+    ("agent_start_steer", AGENT), ("agent_hist", "b1_low"), ("start_only", "b0"),
+    ("b1_low", "b0"), ("agent", "b0"), ("grid", "b0"),
+)
 TUNING = 25  # first dev ids, on which the critic was tuned
 COLUMNS = ["psnr", "ssim", "delta_e00", "lpips", "seconds", "model_calls"]
 
@@ -37,8 +48,7 @@ def tables(metrics: dict[str, pd.DataFrame], dev: list[str]) -> tuple[pd.DataFra
     for half, ids in halves.items():
         for name, table in metrics.items():
             means.append({"half": half, "system": name} | table.loc[ids, COLUMNS].mean().to_dict())
-        for name, other in (("agent", "b0"), ("agent", "b2"), ("agent", "b1_low"),
-                            ("agent", "grid"), ("grid", "b0"), ("b1_low", "b0")):  # fmt: skip
+        for name, other in PAIRS:
             difference = metrics[name].delta_e00[ids] - metrics[other].delta_e00[ids]
             row = runner.summarize(difference.rename("delta_e00").reset_index()).loc["delta_e00"]
             paired.append(
@@ -54,11 +64,12 @@ def trace_facts(dev: list[str], metrics: dict[str, pd.DataFrame]) -> None:
     stops, calls, issues, scores = Counter(), Counter(), Counter(), Counter()
     returned_edit, made_worse, over_limit, verdicts, valid_verdicts = [], [], 0, 0, 0
     for image_id in dev:
-        trace = json.loads((ROOT / "traces" / "agent" / f"{image_id}.json").read_text("utf-8"))
+        trace = json.loads((ROOT / "traces" / AGENT / f"{image_id}.json").read_text("utf-8"))
         stops[trace["stop_reason"]] += 1
         if trace["returned_round"]:
             returned_edit.append(image_id)
-            if metrics["agent"].delta_e00[image_id] > metrics["b0"].delta_e00[image_id]:
+            start = metrics["start_only"].delta_e00[image_id]  # did the loop's edit help?
+            if metrics[AGENT].delta_e00[image_id] > start:
                 made_worse.append(image_id)
         for entry in trace["rounds"]:
             calls[entry["action"]["tool"] if "action" in entry else "invalid reply"] += 1
@@ -72,7 +83,7 @@ def trace_facts(dev: list[str], metrics: dict[str, pd.DataFrame]) -> None:
                     scores[verdict["style_match"], verdict["naturalness"]] += 1
     print(f"\nstops: {dict(stops)}")
     print(f"planned calls: {dict(calls)}; over a hard limit: {over_limit}")
-    print(f"returned an edit: {len(returned_edit)}, of which worse than the input: {len(made_worse)}")
+    print(f"changed the start: {len(returned_edit)}, of which worse than the start: {len(made_worse)}")
     print(f"judge replies valid: {valid_verdicts}/{verdicts}")
     print(f"(style_match, naturalness): {dict(sorted(scores.items()))}")
     print(f"issues named: {dict(issues.most_common())}")

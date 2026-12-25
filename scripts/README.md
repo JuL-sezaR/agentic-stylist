@@ -12,3 +12,7 @@ Commands you run by hand. Reusable logic belongs in `src/`.
 - `run_critic_check.py`, `calibrate_critic.py`: critic against expert C on dev; `check_judge.py`:
   the judge's gate; `show_trace.py`: a trace as text; `make_issues_doc.py`: `docs/issues.md` (done)
 - `ab_presence_penalty.py`: the week 2 A/B of one VLM setting (done)
+- `stylist.py`: the whole system on one photo (references, an instruction, or both); `app/viewer.py`
+  shows the saved run (done)
+- `try_local_edit.py`: local edits on MagicBrush dev; `check_instruction.py`: leakage and CLIP
+  numbers; `check_fullres.py`: the full-resolution checks (done)
