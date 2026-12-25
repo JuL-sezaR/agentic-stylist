@@ -1,0 +1,161 @@
+"""The experiment runner: one config, one split, one system; a metrics row per image."""
+
+import json
+import time
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+import pandas as pd
+import yaml
+from PIL import Image
+from pydantic import BaseModel, ConfigDict, Field
+
+from agent import vlm
+from agent.b2 import run_b2
+from eval import metrics
+from tools.color import hist_match
+from tools.profile import build_style_profile
+
+RESAMPLES = 10_000
+
+
+class Config(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(pattern=r"^\w[\w.-]*$")  # a folder name under results/
+    system: Literal["b0", "b1", "b2"]
+    split: Literal["dev", "test"] = "dev"
+    k: int = Field(default=5, ge=1, le=10)  # reference photos per image
+
+
+def load_config(path: Path) -> Config:
+    return Config.model_validate(yaml.safe_load(path.read_text("utf-8")))
+
+
+def split_ids(splits: Mapping, name: str, allow_test: bool) -> list[str]:
+    if name == "test" and not allow_test:
+        raise ValueError("the test split is frozen: running it needs --allow-test")
+    return splits[name]
+
+
+def load_image(folder: Path, image_id: str) -> np.ndarray:
+    with Image.open(folder / f"{image_id}.png") as image:
+        return np.array(image.convert("RGB"))  # writable: torch warns about views
+
+
+def score(expert: np.ndarray, result: np.ndarray) -> dict[str, float]:
+    names = ("psnr", "ssim", "delta_e00", "lpips")
+    return {name: getattr(metrics, name)(expert, result) for name in names}
+
+
+def system_for(name: str, cache_dir: Path) -> Callable:
+    """(image, reference images, their profile) -> (result, trace)."""
+
+    def b2(image, refs, profile):
+        result, trace = run_b2(image, refs, profile, cache_dir=cache_dir)
+        return result, {"model_calls": 1, **trace}
+
+    return {
+        "b0": lambda image, refs, profile: (image.copy(), {"model_calls": 0}),
+        "b1": lambda image, refs, profile: (hist_match(image, profile), {"model_calls": 0}),
+        "b2": b2,
+    }[name]
+
+
+def summarize(rows: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
+    """Mean of every number column, with a 95% bootstrap interval over the images."""
+    numbers = rows.drop(columns="id").astype(float)
+    picks = np.random.default_rng(seed).integers(0, len(numbers), (RESAMPLES, len(numbers)))
+    means = numbers.to_numpy()[picks].mean(axis=1)
+    low, high = np.quantile(means, [0.025, 0.975], axis=0)
+    table = pd.DataFrame(
+        {"mean": numbers.mean(), "ci_low": low, "ci_high": high}, index=numbers.columns
+    )
+    return table.rename_axis("column")
+
+
+def plan_spread(traces: Sequence[Mapping]) -> tuple[int, pd.DataFrame]:
+    """(number of different plans, per tool setting how much it varies) over the valid traces."""
+    plans = [trace["calls"] for trace in traces if trace.get("valid")]
+    values: dict[str, list[float]] = {}
+    for calls in plans:
+        for call in calls:
+            for name, value in call.items():
+                if name != "tool":
+                    values.setdefault(f"{call['tool']}.{name}", []).append(value)
+    table = pd.DataFrame(
+        [
+            {
+                "setting": setting,
+                "images": len(seen),
+                "distinct": len(set(seen)),
+                "min": min(seen),
+                "max": max(seen),
+                "std": float(np.std(seen)),
+            }
+            for setting, seen in sorted(values.items())
+        ],
+        columns=["setting", "images", "distinct", "min", "max", "std"],
+    )
+    return len({json.dumps(calls, sort_keys=True) for calls in plans}), table.set_index("setting")
+
+
+def run_experiment(
+    config: Config,
+    *,
+    splits: Mapping,
+    images: Path,
+    out: Path,
+    traces: Path,
+    allow_test: bool = False,
+    limit: int | None = None,
+    cache_dir: Path = vlm.CACHE_DIR,
+    build_profile: Callable = build_style_profile,
+    measure: Callable = score,
+) -> pd.DataFrame:
+    """Run one system on a split and write metrics.csv, summary.csv, images and traces.
+
+    The reference images are the expert's retouches of pool photos. A target's own retouch is read
+    only after the system has answered, for scoring.
+    """
+    ids = split_ids(splits, config.split, allow_test)[:limit]
+    system = system_for(config.system, cache_dir)
+    folder, trace_folder = out / config.name, traces / config.name
+    for made in (folder / "outputs", trace_folder):
+        made.mkdir(parents=True, exist_ok=True)
+
+    rows = []
+    for number, image_id in enumerate(ids, 1):
+        ref_ids = splits["references"][image_id][: config.k]
+        if image_id in ref_ids:
+            raise ValueError(f"{image_id} is among its own references")
+        image = load_image(images / "input", image_id)
+        refs = [load_image(images / "expert_c", ref_id) for ref_id in ref_ids]
+        calls_before, start = vlm.real_calls, time.perf_counter()
+        profile = None if config.system == "b0" else build_profile(refs)
+        result, trace = system(image, refs, profile)
+        seconds = time.perf_counter() - start
+
+        scores = measure(load_image(images / "expert_c", image_id), result)
+        row = {
+            "id": image_id,
+            **scores,
+            "seconds": seconds,
+            "model_calls": trace["model_calls"],  # answers the system needed
+            "new_calls": vlm.real_calls - calls_before,  # of those, not from the cache
+        }
+        if "valid" in trace:
+            row["valid"] = int(trace["valid"])
+        rows.append(row)
+        Image.fromarray(result).save(folder / "outputs" / f"{image_id}.png")
+        record = {"id": image_id, "system": config.system, "references": ref_ids}
+        record |= {"seconds": seconds, "metrics": scores, **trace}
+        (trace_folder / f"{image_id}.json").write_text(json.dumps(record, indent=1), "utf-8")
+        if number % 10 == 0:
+            print(f"{config.name}: {number}/{len(ids)}", flush=True)
+
+    table = pd.DataFrame(rows)
+    table.to_csv(folder / "metrics.csv", index=False, float_format="%.4f")
+    summarize(table).to_csv(folder / "summary.csv", float_format="%.4f")
+    return table

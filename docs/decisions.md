@@ -50,3 +50,62 @@ with about 14.5 GB of VRAM free; the next one considered, UD-IQ3_XXS, is 11.7 GB
 rejected (HTTP 400).
 
 Higher-precision quantizations and a larger context were not tested.
+
+## Baselines and runner (week 2)
+
+- **References** are expert C's retouches of reference-pool photos (`srgb/expert_c/`, the first K = 5
+  ids of the split). That is the look to copy. The target's own retouch is read only after a system
+  has answered, to score it.
+- **B1** is `hist_match` at full strength (alpha 1): classic colour matching, with no tuning.
+- **B2** is one call. The model sees the photo and the first 3 references, at most 448 px on the long
+  edge, and reads Lab statistics of the photo and of all 5 references pooled. It returns 1 to 3 tool
+  calls, applied in order. Prompt: `configs/prompts/b2.txt`.
+- **An invalid B2 reply means no edit**, is counted in the `valid` column, and is cached
+  (`ask(..., keep_invalid=True)`): with temperature 0 a re-run would only repeat it.
+- **Cost columns:** `seconds` covers building the style profile and running the system, after the
+  models are loaded. `model_calls` is the number of VLM answers a system needs; `new_calls` is how
+  many of them were really requested in that run.
+- **Tool ranges** are in `src/tools/schemas.py`; the tools refuse values outside them.
+- **Critic diagnostics** (`src/eval/diagnostics.py`): style distance is the sliced Wasserstein-1
+  distance in Lab over 64 fixed random directions (20480 pixels each side); content change is LPIPS
+  and the SSIM of Sobel edge maps of lightness against the input; clipping counts only pixels that
+  are at 0 or 255 in the result and were not in the input, because the rendered inputs already clip
+  about 1%.
+
+## B2: `presence_penalty` 0 and one prompt revision (week 2)
+
+The model file of `qwen3.5:9b` sets `presence_penalty 1.5` and `ask()` did not override it. A/B on
+the first 10 dev images (`scripts/ab_presence_penalty.py`; rule set before the run: more valid
+replies wins, on a tie the lower mean ΔE00):
+
+| `presence_penalty` | Valid | Different plans | PSNR | SSIM | ΔE00 | LPIPS | s/image |
+|--------------------|------:|----------------:|-----:|-----:|-----:|------:|--------:|
+| 1.5 (model file) | 10/10 | 10 | 13.38 | 0.633 | 22.83 | 0.305 | 6.3 |
+| 0 | 10/10 | 10 | 12.82 | 0.628 | 21.96 | 0.309 | 4.9 |
+
+`ask()` now sets 0. The difference is small and mixed (ΔE00 favours 0, PSNR and LPIPS favour 1.5),
+so it is not evidence that the penalty matters here.
+
+**Both arms edited far too much** (no edit scores ΔE00 10.6 on all 50 dev images): the model
+matched the references and then corrected the same difference again with `param_edit`. One prompt
+revision says that calls are cumulative and that other scenes explain part of the measured
+difference. Same 10 images, `presence_penalty` 0:
+
+| Prompt | Valid | Different plans | PSNR | SSIM | ΔE00 | LPIPS |
+|--------|------:|----------------:|-----:|-----:|-----:|------:|
+| first | 10/10 | 10 | 12.82 | 0.628 | 21.96 | 0.309 |
+| revised (in use) | 10/10 | 10 | 15.67 | 0.714 | 15.75 | 0.255 |
+
+B2 was not tuned further. It still follows `hist_match` with `param_edit` on all 10 images, so the
+revision made the settings milder, not the habit different. These 10 images are part of the 50 dev
+images of the results table.
+
+Settings are no longer identical across images (the week 1 worry): on all 50 dev images B2 gave 50
+valid replies and 49 different plans; exposure ran from -0.8 to +0.5 and temperature from -0.6 to
++0.5 (`param_edit`, 47 images), `hist_match` alpha from 0.4 to 0.8.
+
+## Surprise (week 2): the baselines lose to no edit
+
+On the dev set B1 and B2 score worse than B0 on every metric (README, Results). The reference photos
+show other scenes, so pooled colour statistics carry their content as well as expert C's style. This
+matters for the loop: see `docs/thresholds.md` before using the style distance as a score.

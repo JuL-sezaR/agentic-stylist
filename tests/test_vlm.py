@@ -76,6 +76,25 @@ def test_invalid_answer_raises_and_is_not_cached(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_keep_invalid_caches_a_bad_answer_so_a_re_run_makes_no_call(tmp_path, monkeypatch):
+    made = []
+    monkeypatch.setattr(vlm, "_chat", lambda body: made.append(body) or '{"warm": "perhaps"}')
+    before = vlm.real_calls
+
+    for _ in range(2):
+        with pytest.raises(ValidationError):
+            vlm.ask([], "warm?", Answer, cache_dir=tmp_path, keep_invalid=True)
+
+    assert len(made) == 1
+    assert vlm.real_calls - before == 1
+
+
+def test_the_request_overrides_the_model_files_presence_penalty(tmp_path, calls):
+    vlm.ask([], "warm?", Answer, cache_dir=tmp_path)
+
+    assert calls[0]["options"]["presence_penalty"] == 0
+
+
 def test_image_order_changes_cache_key(tmp_path, calls):
     img_a = tmp_path / "a.jpg"
     img_b = tmp_path / "b.jpg"
@@ -155,3 +174,15 @@ def test_max_image_side_downscales_large_images(tmp_path):
     resized_bytes = vlm._load_image_bytes(img_path, max_image_side=100)
     with Image.open(io.BytesIO(resized_bytes)) as resized:
         assert resized.size == (100, 50)
+
+
+def test_an_unreachable_server_is_not_a_reply_to_score(monkeypatch):
+    def fail_open(request, timeout):
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fail_open)
+
+    with pytest.raises(RuntimeError) as caught:
+        vlm._chat({"model": "test"})
+
+    assert not isinstance(caught.value, vlm.NoAnswer)
