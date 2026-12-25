@@ -32,6 +32,13 @@ class MomentMatch(_Call):
     alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
 
 
+class ToneMatch(_Call):
+    """Match only the lightness percentiles to the references': tone moves, colours stay."""
+
+    tool: Literal["tone_match"]
+    alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
+
+
 class OtTransfer(_Call):
     """Sliced optimal transport of the photo's colours to the references': matches them jointly."""
 

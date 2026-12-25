@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from skimage.data import astronaut, camera, coffee
 
-from tools.color import hist_match, moment_match, ot_transfer, param_edit
+from tools.color import hist_match, moment_match, ot_transfer, param_edit, tone_match
 from tools.profile import build_style_profile, to_lab
 
 KNOBS = ("exposure", "contrast", "temperature", "tint", "saturation", "shadows", "highlights")
@@ -152,3 +152,27 @@ def test_a_grey_photo_gets_one_tint_not_coloured_noise(match, look):
     inside_gamut = (to_lab(grey)[..., 0] > 20) & (to_lab(grey)[..., 0] < 70)
 
     assert colour[inside_gamut].std(axis=0).max() < 2
+
+
+def lightness_percentiles(image):
+    return np.percentile(to_lab(image)[..., 0], [5, 50, 95])
+
+
+def test_tone_match_moves_lightness_and_leaves_colour(photo, look):
+    result = tone_match(photo, look, 1)
+
+    wanted = lightness_percentiles(coffee()[::4, ::4])
+    before = np.abs(lightness_percentiles(photo) - wanted).sum()
+    assert np.abs(lightness_percentiles(result) - wanted).sum() < 0.5 * before
+    colour = np.abs(mean_lab(result)[1:] - mean_lab(photo)[1:])
+    assert colour.max() < 3  # a and b are kept; only the gamut clip moves them
+
+
+def test_tone_match_strength_and_edges(photo, look):
+    half, full = (to_lab(tone_match(photo, look, a))[..., 0] for a in (0.5, 1))
+    start = to_lab(photo)[..., 0]
+
+    assert np.abs(half - start).mean() < np.abs(full - start).mean()
+    assert np.array_equal(tone_match(photo, look, 0), photo)
+    for level in (0, 128, 255):
+        assert tone_match(flat(level), look, 1).dtype == np.uint8
