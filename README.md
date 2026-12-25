@@ -128,16 +128,45 @@ Dependencies are pinned in `uv.lock`. Add one with `uv add <name>` and commit bo
 
 **Dev set** (50 FiveK images, not the frozen test set), K = 5 references, scored against expert C at
 512 px long edge. Means, with 95% bootstrap intervals. s/image is measured on an RTX 5080 Laptop
-GPU with the models already loaded and no cached VLM answers.
+GPU with the models already loaded; model calls are the VLM answers a system needs.
 
 | System | PSNR (dB) ↑ | SSIM ↑ | ΔE00 ↓ | LPIPS ↓ | s/image | Model calls/image |
 |---|---:|---:|---:|---:|---:|---:|
 | B0, no edit | 19.53 (18.45 to 20.63) | 0.831 (0.800 to 0.860) | 10.62 (9.28 to 12.00) | 0.132 (0.116 to 0.147) | 0.00 | 0 |
 | B1, histogram match | 15.96 (14.98 to 16.94) | 0.675 (0.638 to 0.711) | 16.16 (14.69 to 17.70) | 0.295 (0.263 to 0.326) | 0.09 | 0 |
+| B1 at alpha 0.25 | 20.26 (19.18 to 21.36) | 0.838 (0.808 to 0.864) | 10.04 (8.88 to 11.22) | 0.136 (0.120 to 0.152) | 0.09 | 0 |
 | B2, one VLM call | 16.88 (15.94 to 17.85) | 0.746 (0.711 to 0.780) | 14.59 (13.20 to 16.03) | 0.232 (0.206 to 0.258) | 4.62 | 1 |
+| Agent (week 3 loop) | 19.82 (18.69 to 20.98) | 0.834 (0.802 to 0.863) | 10.42 (9.05 to 11.83) | 0.130 (0.113 to 0.146) | 13.9 | 3.7 |
 
-**Both baselines are worse than no edit.** The references are five other photos of other scenes, so
-matching their colours also moves colours that belong to the content. B2 has a lower ΔE00 than B1 on
-33 of 50 images, and lower than B0 on only 13. B2 gave valid tool calls on 50 of 50 images (49
-different plans). Per image numbers are in `results/`; diagnostics in `notebooks/diagnostics.ipynb`
-and `docs/thresholds.md`.
+Control without a VLM, not a system we propose: the best of 24 fixed edits and no edit, picked by the
+agent's numeric critic.
+
+| Control | PSNR (dB) ↑ | SSIM ↑ | ΔE00 ↓ | LPIPS ↓ | s/image | Model calls/image |
+|---|---:|---:|---:|---:|---:|---:|
+| Grid + numeric critic | 19.74 (18.63 to 20.88) | 0.834 (0.802 to 0.863) | 10.55 (9.18 to 11.93) | 0.131 (0.115 to 0.147) | 3.0 | 0 |
+
+The critic's two settings were tuned on dev ids 1 to 25; ids 26 to 50 are held out (ΔE00):
+
+| Images | B0 | B1 | B1 at 0.25 | B2 | Agent | Grid |
+|---|---:|---:|---:|---:|---:|---:|
+| tuning, 1 to 25 | 10.63 | 17.08 | 10.27 | 15.96 | 10.35 | 10.43 |
+| held out, 26 to 50 | 10.61 | 15.25 | 9.80 | 13.23 | 10.49 | 10.67 |
+
+**What this says.**
+
+- The agent beats B2 by 4.18 ΔE00 (paired 95% interval 2.48 to 5.92, better on 37 of 50 images),
+  **mainly because it hardly edits: 47 of its 50 results are the input unchanged.** Against no edit
+  it gains 0.20 (0.00 to 0.45), from three images. It has not learned the look.
+- `hist_match` at alpha 0.25 has a lower mean ΔE00 than the agent (0.38 lower; the interval, -0.20 to
+  0.97, includes zero). Alpha 0.25 was the best alpha on ids 1 to 25.
+- The grid control is level with the agent (agent 0.13 lower, -0.36 to 0.67), with no VLM and a fifth
+  of the time.
+- Full-strength matching is what fails, not the references as such. But they are five other scenes,
+  and their statistics barely say which way to edit: the critic's style term does not correlate with
+  closeness to the expert (-0.08); only its penalty on edit size does.
+- The tools are not the limit. Picking the best of the same 24 edits *with the expert's image* (an
+  oracle, never available to a system) would score ΔE00 7.05.
+
+Per-image numbers are in `results/` (`dev_table.csv`, `dev_paired.csv`, `critic/`), the failures in
+[docs/failures-week3.md](docs/failures-week3.md), the thresholds in
+[docs/thresholds.md](docs/thresholds.md).

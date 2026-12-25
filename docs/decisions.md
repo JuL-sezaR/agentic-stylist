@@ -106,11 +106,13 @@ Settings are no longer identical across images (the week 1 worry): on all 50 dev
 valid replies and 49 different plans; exposure ran from -0.8 to +0.5 and temperature from -0.6 to
 +0.5 (`param_edit`, 47 images), `hist_match` alpha from 0.4 to 0.8.
 
-## Surprise (week 2): the baselines lose to no edit
+## Surprise (week 2): the full-strength baselines lose to no edit
 
 On the dev set B1 and B2 score worse than B0 on every metric (README, Results). The reference photos
-show other scenes, so pooled colour statistics carry their content as well as expert C's style. This
-matters for the loop: see `docs/thresholds.md` before using the style distance as a score.
+show other scenes, so pooled colour statistics carry their content as well as expert C's style, and
+copying them fully does harm. At low strength it does not: `hist_match` at alpha 0.25 scores ΔE00
+10.04 against 10.62 for no edit (found by the week 2 review; the interval includes zero). See
+`docs/thresholds.md` before using the style distance as a score.
 
 ## The agent loop (week 3)
 
