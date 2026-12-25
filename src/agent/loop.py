@@ -54,7 +54,7 @@ def run_loop(
     if it passes the hard limits, else the input."""
     best, best_report, started_from, best_round = image.copy(), None, "input", 0
     if start_image is not None and (report := critic(start_image))["eligible"]:
-        best, best_report, started_from = start_image.copy(), report, "base"
+        best, best_report, started_from = start_image.copy(), report, "start"
     start = best_report = best_report or critic(best)
     rounds: list[dict] = []
     history: list[str] = []
@@ -84,7 +84,11 @@ def run_loop(
             entry |= {"report": report, "judge": verdict}
             entry["decision"] = outcome(report, best_report)
             history.append(f"round {number}: {describe(step['action'])} -> {entry['decision']}")
-            better = report["eligible"] and report["score"] > best_report["score"]
+            damaged = vlm_judge.damaged(verdict)
+            if damaged:
+                entry["decision"] = "rejected, the judge says the photo is badly damaged"
+                history[-1] = f"round {number}: {describe(step['action'])} -> {entry['decision']}"
+            better = report["eligible"] and report["score"] > best_report["score"] and not damaged
             critique = {"report": report, "judge": verdict, "kept": better}
             if better:
                 gain = report["score"] - best_report["score"]
@@ -102,8 +106,8 @@ def run_loop(
     note = f"returned the result of round {best_round}"
     if best_round == 0:
         note = "no eligible edit scored above the input: returned it unchanged"
-        if started_from == "base":
-            note = "no eligible edit scored above the tone base: returned the base"
+        if started_from == "start":
+            note = "no eligible edit scored above the starting image: returned it"
     return best, {
         "started_from": started_from,
         "start": start,
@@ -124,11 +128,12 @@ def run_agent(
     cache_dir: Path = vlm.CACHE_DIR,
     perceptual: Callable = metrics.lpips,
     budget: Budget = Budget(),
-    base_alpha: float = 0.0,
+    start: dict | None = None,
     steered: bool = False,
 ) -> tuple[np.ndarray, dict]:
-    """The loop with the real planner, critic, judge and tools. `base_alpha` above 0 starts from a
-    tone_match of that strength; `steered` takes the direction of every slider from the numbers."""
+    """The loop with the real planner, critic, judge and tools. `start` is a tool call whose result
+    the loop begins from and measures edit cost from (the input, if that result fails a hard
+    limit); `steered` takes the direction of every slider from the numbers."""
     look = numeric.reference_look(refs)
 
     def plan(current, report, critique, history):
@@ -138,12 +143,18 @@ def run_agent(
         action = planner.steer(step["action"], report["stats"], look)
         return {**step, "proposed": step["action"], "action": action}
 
-    base = {"tool": "tone_match", "alpha": base_alpha}
+    start_image = cost_from = None
+    if start:
+        start_image = apply_call(image, start, profile)
+        numbers = numeric.measure(image, start_image, perceptual=perceptual)
+        cost_from = start_image if all(numeric.limits_passed(numbers).values()) else image
     return run_loop(
         image,
-        start_image=apply_call(image, base, profile) if base_alpha else None,
+        start_image=start_image,
         plan=plan,
-        critic=lambda result: numeric.report(image, result, look, perceptual=perceptual),
+        critic=lambda result: numeric.report(
+            image, result, look, perceptual=perceptual, start=cost_from
+        ),
         judge=lambda result: vlm_judge.judge(image, result, refs, cache_dir=cache_dir),
         apply=lambda current, call: apply_call(current, call, profile),
         budget=budget,

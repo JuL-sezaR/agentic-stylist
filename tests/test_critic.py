@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 import pytest
-from skimage.data import astronaut
+from skimage.data import astronaut, coffee
 
 from eval import critic
 from tools.color import hist_match, param_edit
@@ -84,3 +84,35 @@ def test_flat_images_give_numbers_not_nan(level):
 def test_references_are_required():
     with pytest.raises(ValueError):
         critic.reference_look([])
+
+
+def undersaturated():
+    """A photo that lacks only colour, its references (the same scene, full colour) and their look."""
+    reference = coffee()[::4, ::4]
+    photo = param_edit(reference, saturation=-0.4)
+    return photo, critic.reference_look([reference] * 3)
+
+
+def scored(photo, result, look, start):
+    return critic.report(photo, result, look, perceptual=lambda a, b: 0.0, start=start)["score"]
+
+
+def test_a_small_saturation_increase_beats_the_start_of_an_undersaturated_photo():
+    photo, look = undersaturated()
+    for saturation in (0.1, 0.3):
+        better = param_edit(photo, saturation=saturation)
+
+        assert scored(photo, better, look, start=photo) > scored(photo, photo, look, start=photo)
+
+
+def test_the_cost_is_measured_from_the_start_and_what_no_statistic_sees_still_costs():
+    photo, look = undersaturated()
+    reference = coffee()[::4, ::4]
+    mirrored = reference[:, ::-1]  # same statistics, different pixels
+    matched = critic.reference_look([reference] * 3)
+
+    assert scored(reference, reference, matched, start=reference) == 0
+    assert scored(reference, mirrored, matched, start=reference) < 0
+    start = param_edit(photo, saturation=0.2)
+    report = critic.report(photo, start, look, perceptual=lambda a, b: 0.0, start=start)
+    assert report["score"] == -report["style_distance"] and report["edit_size"] > 0
