@@ -15,3 +15,10 @@ read from them; `critic_vs_truth.png` is its figure.
 `instruction/` comes from `scripts/check_instruction.py`, `fullres/` from
 `scripts/check_fullres.py --run agent_start_steer --limit 12`. `agent/` and `grid/` were made with the week 3 score
 (commit `c8410fd`); the code still computes it when a run has no `start`.
+
+Week 5, dev only: `ablation_*/` and `ablation.csv` (one change each), `k_sweep/<name>-k<K>/`,
+`exp1_k_sweep.csv` and `k_sweep.png` (K = 5 is read from `results/<name>/`), all three built by
+`scripts/report_week5.py`; `exp2_magicbrush.csv` and `exp2_summary.csv`
+(`scripts/run_magicbrush.py --limit 30`); `cost.csv` (`scripts/measure_cost.py`); `dev_stats.csv`
+(every system against B2); `error_cases.csv` (`scripts/error_analysis.py`); `example_trace.json` is
+one agent trace for the notebook.

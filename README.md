@@ -253,6 +253,12 @@ weak and one wrong, and the week 4 judge accepted all four). The result is there
 **Full resolution:** on 12 photos of about 10 megapixels the result keeps the original's fine detail
 (correlation 0.98, against 0.26 for enlarging the small result).
 
+Details are in [docs/decisions.md](docs/decisions.md); per-image numbers in `results/`
+(`dev_table.csv`, `dev_paired.csv`, `dev_stats.csv`); the worst cases in
+[docs/error-analysis.md](docs/error-analysis.md); week 3's failures in
+[docs/failures-week3.md](docs/failures-week3.md), the thresholds in
+[docs/thresholds.md](docs/thresholds.md).
+
 ## Week 5 results (dev)
 
 **Ablations**, first 20 dev ids, K = 5, one change each against the agent in use. Means with 95%
@@ -279,10 +285,10 @@ full agent is significant:
 - **No part of the loop has a measurable effect.** The start alone does as well as the whole agent,
   and on these 20 images even no edit is only 0.10 behind.
 - **The judge adds nothing**: without it the result is the same with half the calls.
-- **The critic is what keeps the planner from doing harm**: without it the one planned edit changes 17
-  of 20 images and is worse on average (+0.55), though within noise.
+- **Without the critic** the one planned edit changes 17 of 20 images and is worse on average
+  (+0.55), though within noise.
 - **Region matching does not help** as a start, with or without the loop.
-- A described look instead of numbers is no different (+0.13 against the agent without steering,
+- A described look instead of numbers is not measurably different (+0.13 against the agent without steering,
   -0.36 to +0.74).
 
 **Experiment 1 on dev, K = 1, 3, 5, 10 references** (ΔE00, mean with 95% bootstrap interval;
@@ -331,9 +337,3 @@ GPU):
 | B1 | 0.11 | 0 | 0 | 0 | 0.39 | 0 |
 | B2 | 5.2 | 1 | 1752 | 239 | 0.39 | 5.35 |
 | Agent | 12.5 | 3.2 | 5489 | 371 | 0.42 | 5.35 |
-
-Details are in [docs/decisions.md](docs/decisions.md); per-image numbers in `results/`
-(`dev_table.csv`, `dev_paired.csv`, `dev_stats.csv`); the worst cases in
-[docs/error-analysis.md](docs/error-analysis.md); week 3's failures in
-[docs/failures-week3.md](docs/failures-week3.md), the thresholds in
-[docs/thresholds.md](docs/thresholds.md).
