@@ -22,6 +22,7 @@ class StyleProfile:
     sample: np.ndarray  # N x 3 Lab pixels, for the sliced Wasserstein distance
     embedding: np.ndarray  # mean CLIP image embedding, unit length
     seed: int  # of the pixel sample
+    regions: np.ndarray | None = None  # per class Lab histograms, see tools.region.with_regions
 
 
 def check_image(image: np.ndarray) -> None:
@@ -88,7 +89,8 @@ def build_style_profile(
 def save_profile(profile: StyleProfile, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("wb") as file:  # a file object keeps numpy from appending .npz
-        np.savez_compressed(file, **asdict(profile))
+        arrays = {name: value for name, value in asdict(profile).items() if value is not None}
+        np.savez_compressed(file, **arrays)
 
 
 def load_profile(path: Path) -> StyleProfile:
