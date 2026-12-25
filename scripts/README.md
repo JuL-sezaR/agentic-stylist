@@ -7,4 +7,6 @@ Commands you run by hand. Reusable logic belongs in `src/`.
 - `download_data.py`: FiveK, MagicBrush, Unsplash, one layout under `data/` on every laptop (done)
 - `prepare_fivek.py`: render FiveK to aligned sRGB; `check_fivek.py`: verify colour and alignment (done)
 - `make_splits.py`: rewrite `splits/*.json` from their seed (done)
-- `run_experiment.py --config configs/<name>.yaml` (week 2, C)
+- `run_experiment.py --config configs/<name>.yaml`: run a system on a split (done)
+- `run_diagnostics.py`: critic diagnostics on the dev set; `make_tool_figs.py`: `docs/figs/` (done)
+- `ab_presence_penalty.py`: the week 2 A/B of one VLM setting (done)

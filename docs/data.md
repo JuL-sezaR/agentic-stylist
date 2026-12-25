@@ -52,13 +52,17 @@ data/
     dng/<id>.dng            camera originals (download)
     expert_c/<id>.tif       expert C retouch, 16-bit ProPhoto RGB (download)
     srgb/input/<id>.png     rendered original, long edge 512 px (experiments)
-    srgb/expert_c/<id>.png  expert retouch, same pixels, 512 px (scoring only)
+    srgb/expert_c/<id>.png  expert retouch, same pixels, 512 px (see below)
     srgb/full/<id>.jpg      rendered original at full size (week 4)
     srgb/skipped.json       ids that could not be converted, with the reason
   magicbrush/data/          dev-*.parquet, test-*.parquet (4.6 GB)
   unsplash/                 *.tsv000 tables, TERMS.md
     photos/<id>.jpg         the 40 photos in splits/unsplash.json
 ```
+
+**What `srgb/expert_c` is used for.** For a reference-pool id it is the reference photo: the
+expert's look that a system must copy. For a dev or test id it is the target: it is read only after
+the system has answered, to score it.
 
 FiveK for our 400 ids is about 24 GB downloaded and 2 GB converted.
 
