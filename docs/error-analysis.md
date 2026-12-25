@@ -1,8 +1,8 @@
 # Error analysis (draft, dev set)
 
 **The classes below are proposals for the team to check, not the team's labels.** They come from the
-numbers in `results/error_cases.csv` (`scripts/error_analysis.py`) and one person-free look at the
-pictures by the assistant that wrote the script. Todo.md asks each member to label a third: fill
+numbers in `results/error_cases.csv` (`scripts/error_analysis.py`) and one look at the pictures while
+this draft was written. Todo.md asks each member to label a third: fill
 `team_label` in the CSV. No test id is involved.
 
 The system is `agent_start_steer`, K = 5, the 50 dev ids. The worst 10% by dE00 are 5 images.
@@ -66,7 +66,7 @@ global tools would not have reproduced the retouch exactly either.
 | a4715-Duggan_090503_8760 | the loop hurt most | 7.77 -> 9.11 | **critic misjudgement**: more saturation turned the sunset orange (expert: blue); the style gap fell 0.64 -> 0.47 while the truth got worse |
 | a2324-IMG_1266 | best result | 4.49 -> 4.49 | the expert changed very little (no edit: 4.50), and the agent kept the start |
 
-Eight cases in all, five of them failures plus the one the loop made worse.
+Eight cases in all, six of them failures (the five worst and the one the loop made worse).
 
 ## Pictures (not committed: FiveK pixels)
 
