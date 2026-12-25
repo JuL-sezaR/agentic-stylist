@@ -41,7 +41,7 @@ def split_ids(splits: Mapping, name: str, allow_test: bool) -> list[str]:
 
 def load_image(folder: Path, image_id: str) -> np.ndarray:
     with Image.open(folder / f"{image_id}.png") as image:
-        return np.asarray(image.convert("RGB"))
+        return np.array(image.convert("RGB"))  # writable: torch warns about views
 
 
 def score(expert: np.ndarray, result: np.ndarray) -> dict[str, float]:
