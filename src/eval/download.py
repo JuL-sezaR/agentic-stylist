@@ -39,6 +39,8 @@ def unsplash_files(split: dict, photos: pd.DataFrame) -> Files:
     """The photos a splits/unsplash.json lists."""
     ids = split["references"] + [item["photo_id"] for item in split["requests"]]
     urls = photos.set_index("photo_id").photo_image_url
+    if unknown := sorted(set(ids) - set(urls.index)):  # a different release of the Lite dataset
+        raise ValueError(f"not in photos.tsv000: {', '.join(unknown)}")
     return [(f"{urls[i]}?{UNSPLASH_SIZE}", f"photos/{Path(i).name}.jpg") for i in ids]
 
 

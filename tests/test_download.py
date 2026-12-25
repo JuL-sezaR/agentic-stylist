@@ -120,6 +120,13 @@ def test_unsplash_photo_urls_are_resized_and_named_by_id():
     ]
 
 
+def test_unsplash_photo_missing_from_the_tables_is_named():
+    photos = pd.DataFrame({"photo_id": ["a"], "photo_image_url": ["https://img/1"]})
+
+    with pytest.raises(ValueError, match="gone"):
+        download.unsplash_files({"references": ["gone"], "requests": []}, photos)
+
+
 def test_extract_unsplash_keeps_files_that_are_already_complete(tmp_path):
     with zipfile.ZipFile(tmp_path / "lite.zip", "w") as archive:
         archive.writestr("same.tsv", "1234")
