@@ -104,7 +104,9 @@ def run_loop(
         elif calls >= budget.calls:
             reason = "call_budget"
     note = f"returned the result of round {best_round}"
-    if best_round == 0:
+    if not rounds:
+        note = f"the {started_from} already matches the references: nothing was tried"
+    elif best_round == 0:
         note = "no eligible edit scored above the input: returned it unchanged"
         if started_from == "start":
             note = "no eligible edit scored above the starting image: returned it"

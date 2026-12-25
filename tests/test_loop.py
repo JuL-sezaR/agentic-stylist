@@ -59,6 +59,7 @@ def test_a_photo_that_already_matches_needs_no_model_call():
     value, trace, _ = run([], fake_critic({0: 0.0}, matched={0}))
 
     assert value == 0 and trace["stop_reason"] == "accepted" and trace["model_calls"] == 0
+    assert "nothing was tried" in trace["note"]
 
 
 def test_the_judge_can_lower_acceptance():
