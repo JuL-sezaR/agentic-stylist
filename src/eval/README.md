@@ -7,5 +7,5 @@ Everything that measures results.
 - `fivek.py`, `align.py`: DNG and expert TIFF to aligned sRGB pairs (done)
 - `runner.py`: config, split guard, metrics and traces (done)
 - `diagnostics.py`: style distance, content change, new clipping (done)
-- numeric critic and trace logger (week 3)
+- `critic.py`: hard limits, style distance and the one score; `trace.py`: a run's JSON as text (done)
 - instruction-edit metrics (week 4), statistics (week 5)
