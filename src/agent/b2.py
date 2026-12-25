@@ -1,6 +1,7 @@
 """B2, the single-pass baseline: one VLM call picks the tools and settings, applied once."""
 
 import hashlib
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -42,7 +43,9 @@ def _small_copy(image: np.ndarray, folder: Path) -> Path:
         picture = Image.fromarray(image)
         picture.thumbnail((LONG_EDGE, LONG_EDGE))
         folder.mkdir(parents=True, exist_ok=True)
-        picture.save(path)
+        partial = path.with_suffix(f".{os.getpid()}.tmp")
+        picture.save(partial, format="PNG")
+        partial.replace(path)  # no half-written image is ever reused
     return path
 
 

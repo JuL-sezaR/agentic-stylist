@@ -107,3 +107,18 @@ def test_the_matching_tools_can_be_called(call, chat, run):
     photo, (result, trace) = run()
 
     assert trace["valid"] and not np.array_equal(result, photo)
+
+
+def test_a_run_killed_while_writing_leaves_no_broken_image_behind(tmp_path, monkeypatch):
+    def killed(picture, path, **options):
+        path.write_bytes(b"half a PNG")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Image.Image, "save", killed)
+        with pytest.raises(KeyboardInterrupt):
+            b2._small_copy(np.zeros((8, 8, 3), np.uint8), tmp_path)
+
+    path = b2._small_copy(np.zeros((8, 8, 3), np.uint8), tmp_path)
+
+    assert Image.open(path).size == (8, 8)
