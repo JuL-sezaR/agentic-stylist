@@ -3,7 +3,7 @@
 An agent that gives a photo the look of reference images: a vision-language model plans an edit,
 tools apply it, a critic scores it, and the loop repeats until the result is good enough.
 
-**Status:** week 3 (the agent loop on the global colour path). Plan and task owners: [Todo.md](Todo.md).
+**Status:** week 4, first complete version (style, instruction edits, full resolution, trace viewer). Plan and task owners: [Todo.md](Todo.md).
 
 ## Setup
 
@@ -63,13 +63,32 @@ The last one renders FiveK to the aligned sRGB pairs that every experiment uses.
 comes from <https://unsplash.com/data/lite/latest>. The committed splits are in `splits/`; the test
 ids are frozen.
 
+## Use it
+
+With Ollama running:
+
+```powershell
+uv run python scripts/stylist.py --photo photo.jpg --ref ref1.jpg ref2.jpg
+```
+```powershell
+uv run python scripts/stylist.py --photo photo.jpg --instruction "make the plate blue"
+```
+
+Give both for "the reference look, then the edit". The result keeps the photo's full resolution and
+is saved under `traces/runs/`. The first instruction edit loads the editor (about 5 GB on disk).
+Look at saved runs, without Ollama:
+
+```powershell
+uv run python app/viewer.py
+```
+
 ## Experiments
 
 ```powershell
 uv run python scripts/run_experiment.py --config configs/b1.yaml
 ```
 ```powershell
-uv run python scripts/run_experiment.py --config configs/exp1_agent.yaml
+uv run python scripts/run_experiment.py --config configs/agent_start.yaml
 ```
 ```powershell
 uv run python scripts/run_diagnostics.py
@@ -78,10 +97,11 @@ uv run python scripts/run_diagnostics.py
 uv run python scripts/report_dev.py
 ```
 ```powershell
-uv run python scripts/show_trace.py traces/agent/a0222-NKIM_MG_2635.json
+uv run python scripts/show_trace.py traces/agent_start/a0222-NKIM_MG_2635.json
 ```
 
-`report_dev.py` needs all six configs to have run. One config per run (`configs/README.md`); results go to `results/<name>/` (`<name>-limit<N>` with `--limit`). B2 and the agent need Ollama
+`report_dev.py` needs these configs to have run: `b0`, `b1`, `b1_low`, `b2`, `grid`, `exp1_agent`,
+`start_only`, `agent_hist`, `agent_start`, `agent_start_steer`. One config per run (`configs/README.md`); results go to `results/<name>/` (`<name>-limit<N>` with `--limit`). B2 and the agent need Ollama
 running.
 `run_diagnostics.py` needs B1's images, so run `configs/b1.yaml` first. The test split is frozen:
 running it needs `--allow-test`.
