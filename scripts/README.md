@@ -9,4 +9,6 @@ Commands you run by hand. Reusable logic belongs in `src/`.
 - `make_splits.py`: rewrite `splits/*.json` from their seed (done)
 - `run_experiment.py --config configs/<name>.yaml`: run a system on a split (done)
 - `run_diagnostics.py`: critic diagnostics on the dev set; `make_tool_figs.py`: `docs/figs/` (done)
+- `run_critic_check.py`, `calibrate_critic.py`: critic against expert C on dev; `check_judge.py`:
+  the judge's gate; `show_trace.py`: a trace as text; `make_issues_doc.py`: `docs/issues.md` (done)
 - `ab_presence_penalty.py`: the week 2 A/B of one VLM setting (done)

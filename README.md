@@ -3,7 +3,7 @@
 An agent that gives a photo the look of reference images: a vision-language model plans an edit,
 tools apply it, a critic scores it, and the loop repeats until the result is good enough.
 
-**Status:** week 2 (baselines B0 to B2 and the experiment runner). Plan and task owners: [Todo.md](Todo.md).
+**Status:** week 3 (the agent loop on the global colour path). Plan and task owners: [Todo.md](Todo.md).
 
 ## Setup
 
@@ -69,10 +69,20 @@ ids are frozen.
 uv run python scripts/run_experiment.py --config configs/b1.yaml
 ```
 ```powershell
+uv run python scripts/run_experiment.py --config configs/exp1_agent.yaml
+```
+```powershell
 uv run python scripts/run_diagnostics.py
 ```
+```powershell
+uv run python scripts/report_dev.py
+```
+```powershell
+uv run python scripts/show_trace.py traces/agent/a0222-NKIM_MG_2635.json
+```
 
-One config per run (`configs/README.md`); results go to `results/<name>/`. B2 needs Ollama running.
+`report_dev.py` needs all six configs to have run. One config per run (`configs/README.md`); results go to `results/<name>/` (`<name>-limit<N>` with `--limit`). B2 and the agent need Ollama
+running.
 `run_diagnostics.py` needs B1's images, so run `configs/b1.yaml` first. The test split is frozen:
 running it needs `--allow-test`.
 
