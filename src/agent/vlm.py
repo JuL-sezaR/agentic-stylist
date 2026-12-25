@@ -20,6 +20,7 @@ OLLAMA_URL = _DEFAULT_OLLAMA_URL
 # presence_penalty: the model file sets 1.5; 0 did better on B2 (docs/decisions.md)
 OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192, "presence_penalty": 0}
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "vlm"
+_NO_ANSWER_KEY = "__vlm_no_answer__"
 real_calls = 0  # requests this process sent to the model; cache hits do not count
 tokens = {"prompt": 0, "output": 0}  # of those requests, as Ollama counts them
 
@@ -84,6 +85,27 @@ def _chat(body: dict) -> str:
     return content
 
 
+def _write_cache(cached: Path, key: str, content: str) -> None:
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=cached.parent,
+            prefix=f".{key}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            handle.write(content)
+            tmp_path = Path(handle.name)
+        tmp_path.replace(cached)
+    except Exception:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def ask(
     images: Sequence[str | Path],
     prompt: str,
@@ -118,30 +140,25 @@ def ask(
     key = hashlib.sha256(json.dumps(key_parts, sort_keys=True).encode()).hexdigest()
     cached = cache_dir / f"{key}.json"
     if cached.exists():
-        return schema.model_validate_json(cached.read_text("utf-8")).model_dump()
+        stored = cached.read_text("utf-8")
+        try:
+            parsed = json.loads(stored)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, dict) and _NO_ANSWER_KEY in parsed:
+            raise NoAnswer(parsed[_NO_ANSWER_KEY])
+        return schema.model_validate_json(stored).model_dump()
 
     message = {**body["messages"][0], "images": [base64.b64encode(b).decode() for b in blobs]}
     real_calls += 1
-    content = _chat({**body, "messages": [message]})
+    try:
+        content = _chat({**body, "messages": [message]})
+    except NoAnswer as exc:
+        if keep_invalid:
+            _write_cache(cached, key, json.dumps({_NO_ANSWER_KEY: str(exc)}))
+        raise
     if not keep_invalid:
         schema.model_validate_json(content)
 
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    tmp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=cache_dir,
-            prefix=f".{key}.",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            handle.write(content)
-            tmp_path = Path(handle.name)
-        tmp_path.replace(cached)
-    except Exception:
-        if tmp_path is not None and tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)
-        raise
+    _write_cache(cached, key, content)
     return schema.model_validate_json(content).model_dump()

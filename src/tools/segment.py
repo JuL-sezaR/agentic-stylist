@@ -6,7 +6,7 @@ are grouped into ours. "skin" is its person class where the colour is also skin 
 
 import functools
 import hashlib
-import os
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -88,7 +88,16 @@ def segment(
     classes[(classes == skin) & ~skin_coloured(image)] = CLASSES.index("other")
     if cached is not None:
         cache_dir.mkdir(parents=True, exist_ok=True)
-        partial = cached.with_suffix(f".{os.getpid()}.tmp")
-        Image.fromarray(classes).save(partial, format="PNG")
-        partial.replace(cached)
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=cache_dir, prefix=f".{cached.stem}.", suffix=".tmp", delete=False
+            ) as handle:
+                tmp_path = Path(handle.name)
+            Image.fromarray(classes).save(tmp_path, format="PNG")
+            tmp_path.replace(cached)
+        except Exception:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+            raise
     return classes

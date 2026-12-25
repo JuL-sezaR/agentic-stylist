@@ -1,5 +1,6 @@
 """The agent: plan, act, check, then stop or go again. Returns the best eligible state seen."""
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,6 +59,7 @@ def run_loop(
     start = best_report = best_report or critic(best)
     rounds: list[dict] = []
     history: list[str] = []
+    tried_on_best: set[str] = set()
     critique, calls, stall = None, 0, 0
     reason = "accepted" if start["matched"] else None
     while reason is None:
@@ -75,26 +77,50 @@ def run_loop(
             entry["decision"] = "invalid plan"
             history.append(f"round {number}: your reply could not be read")  # a new prompt
         else:
-            result = apply(best, step["action"])
-            report = critic(result)
-            verdict = None
-            if judge and report["eligible"] and calls < budget.calls:  # cannot save a failure
-                verdict = judge(result)
-                calls += 1
-            entry |= {"report": report, "judge": verdict}
-            damaged = vlm_judge.damaged(verdict)
-            entry["decision"] = (
-                "rejected, the judge says the photo is badly damaged"
-                if damaged
-                else outcome(report, best_report)
-            )
-            history.append(f"round {number}: {describe(step['action'])} -> {entry['decision']}")
-            better = report["eligible"] and report["score"] > best_report["score"] and not damaged
-            critique = {"report": report, "judge": verdict, "kept": better}
-            if better:
-                gain = report["score"] - best_report["score"]
-                best, best_report, best_round = result, report, number
-                accepted = report["matched"] and vlm_judge.accepts(verdict)
+            action_key = json.dumps(step["action"], sort_keys=True)
+            if action_key in tried_on_best:
+                entry |= {
+                    "report": None,
+                    "judge": None,
+                    "decision": "skipped, already tried on this image",
+                }
+                history.append(
+                    f"round {number}: {describe(step['action'])} -> {entry['decision']}"
+                )
+            else:
+                tried_on_best.add(action_key)
+                result = apply(best, step["action"])
+                report = critic(result)
+                verdict = None
+                judge_skipped = bool(judge and report["eligible"] and calls >= budget.calls)
+                if judge and report["eligible"] and calls < budget.calls:  # cannot save a failure
+                    verdict = judge(result)
+                    calls += 1
+                entry |= {"report": report, "judge": verdict}
+                damaged = vlm_judge.damaged(verdict)
+                entry["decision"] = (
+                    "rejected, the judge says the photo is badly damaged"
+                    if damaged
+                    else outcome(report, best_report)
+                )
+                history.append(
+                    f"round {number}: {describe(step['action'])} -> {entry['decision']}"
+                )
+                better = (
+                    report["eligible"]
+                    and report["score"] > best_report["score"]
+                    and not damaged
+                )
+                critique = {"report": report, "judge": verdict, "kept": better}
+                if better:
+                    gain = report["score"] - best_report["score"]
+                    best, best_report, best_round = result, report, number
+                    tried_on_best.clear()
+                    accepted = (
+                        report["matched"]
+                        and not judge_skipped
+                        and vlm_judge.accepts(verdict)
+                    )
         stall = 0 if gain >= budget.epsilon else stall + 1
         if accepted:
             reason = "accepted"
@@ -193,7 +219,7 @@ def run_agent(
         return apply_call(current, call, profile)
 
     if critic == "none":
-        start_at = image if start_image is None else start_image
+        start_at = cost_from if cost_from is not None else image
         result, trace = single_step(start_at, plan=plan, critic=assess, apply=apply)
     else:
         result, trace = run_loop(

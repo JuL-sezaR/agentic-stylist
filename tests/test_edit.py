@@ -1,7 +1,11 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
+from PIL import Image
 
-from tools.edit import local_edit
+from tools import edit as edit_mod
+from tools.edit import EditRefused, local_edit, magicbrush_edit
 from tools.ground import ground
 
 PHOTO = np.random.default_rng(0).integers(0, 256, (40, 60, 3), np.uint8)
@@ -58,3 +62,16 @@ def test_ground_thresholds_the_scores_and_returns_nothing_for_a_weak_match():
     assert not ground(PHOTO, "a thing", scorer=scores(0.05)).any()
     with pytest.raises(ValueError):
         ground(PHOTO, "", scorer=scores(0.8))
+
+
+def test_magicbrush_edit_raises_edit_refused_when_safety_checker_flags(monkeypatch):
+    def fake_pipe(*args, **kwargs):
+        return SimpleNamespace(
+            images=[Image.fromarray(PHOTO)],
+            nsfw_content_detected=[True],
+        )
+
+    monkeypatch.setattr(edit_mod, "_pipeline", lambda: fake_pipe)
+
+    with pytest.raises(EditRefused, match="safety checker"):
+        magicbrush_edit(PHOTO, "make it blue", seed=0)

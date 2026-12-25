@@ -83,6 +83,14 @@ def write(rows: list[dict], tag: str) -> None:
     summary.to_csv(ROOT / "results" / f"exp2_summary{tag}.csv", index=False, float_format="%.5g")
 
 
+def output_tag(split: str, limit: int | None) -> str:
+    """Suffix for output CSVs so limited runs never overwrite full split results."""
+    tag = "" if split == "dev" else f"_{split}"
+    if limit is not None:
+        tag += f"_limit{limit}"
+    return tag
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Experiment 2 on MagicBrush dev turns.")
     parser.add_argument("--limit", type=int, help="only the first N turns")
@@ -90,7 +98,7 @@ def main() -> None:
     parser.add_argument("--allow-test", action="store_true", help="really run the frozen test turns")
     args = parser.parse_args()
     chosen = turns(args.split, allow_test=args.allow_test)[: args.limit]
-    tag = "" if args.split == "dev" else f"_{args.split}"
+    tag = output_tag(args.split, args.limit)
     PICTURES.mkdir(parents=True, exist_ok=True)
     systems = {
         "no_edit": lambda source, text: (source.copy(), {"model_calls": 0, "note": ""}),
@@ -107,7 +115,11 @@ def main() -> None:
             Image.fromarray(result).save(PICTURES / f"{key}-{name}.png")
             rows.append(
                 {"id": key, "system": name, **score(turn, result), "seconds": seconds}
-                | {"model_calls": facts["model_calls"], "rounds": facts.get("rounds", "")}
+                | {
+                    "model_calls": facts["model_calls"],
+                    "new_calls": vlm.real_calls - calls,
+                    "rounds": facts.get("rounds", ""),
+                }
                 | {"note": facts["note"]}
             )
         write(rows, tag)

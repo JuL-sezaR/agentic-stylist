@@ -58,13 +58,23 @@ def run_with(tmp_path, monkeypatch, **options):
     """(result, trace, prompts) of one agent run with a fake model."""
     prompts = []
 
+    planned_calls = 0
+
     def chat(body):
+        nonlocal planned_calls
         text = body["messages"][0]["content"]
         prompts.append(text)
         schema = text.split("schema:")[1]
         if "naturalness" in schema:
             return json.dumps(VERDICT)
-        return json.dumps(PLAN if "observed_difference" in schema else {"description": "soft and warm"})
+        if "observed_difference" in schema:
+            planned_calls += 1
+            step = {
+                **PLAN,
+                "action": {**PLAN["action"], "exposure": round(0.2 + 0.1 * planned_calls, 2)},
+            }
+            return json.dumps(step)
+        return json.dumps({"description": "soft and warm"})
 
     monkeypatch.setattr(vlm, "_chat", chat)
     profile = build_style_profile(REFS, embed=lambda images: np.ones((len(images), 3)))

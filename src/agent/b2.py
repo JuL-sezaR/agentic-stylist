@@ -1,7 +1,7 @@
 """B2, the single-pass baseline: one VLM call picks the tools and settings, applied once."""
 
 import hashlib
-import os
+import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -38,9 +38,18 @@ def small_copy(image: np.ndarray, folder: Path) -> Path:
         picture = Image.fromarray(image)
         picture.thumbnail((LONG_EDGE, LONG_EDGE))
         folder.mkdir(parents=True, exist_ok=True)
-        partial = path.with_suffix(f".{os.getpid()}.tmp")
-        picture.save(partial, format="PNG")
-        partial.replace(path)  # no half-written image is ever reused
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=folder, prefix=f".{name}.", suffix=".tmp", delete=False
+            ) as handle:
+                tmp_path = Path(handle.name)
+            picture.save(tmp_path, format="PNG")
+            tmp_path.replace(path)  # no half-written image is ever reused
+        except Exception:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+            raise
     return path
 
 

@@ -195,3 +195,73 @@ def test_without_a_judge_only_the_planner_is_counted():
 
     assert trace["stop_reason"] == "accepted" and trace["model_calls"] == 1
     assert trace["rounds"][0]["judge"] is None and result[0, 0, 0] == 1
+
+
+def test_edit_is_not_accepted_when_judge_was_skipped_for_call_budget():
+    judged = []
+    result, trace = run_loop(
+        PHOTO,
+        plan=lambda *args: step(1),
+        critic=fake_critic({0: -1.0, 1: 0.0}, matched={1}),
+        judge=lambda img: judged.append(img) or {"valid": True, "style_match": 1, "naturalness": 1},
+        apply=lambda current, call: current + np.uint8(call["level"]),
+        budget=Budget(calls=1),
+    )
+
+    assert judged == []
+    assert result[0, 0, 0] == 1
+    assert trace["stop_reason"] == "call_budget"
+
+
+def test_identical_repeated_call_on_same_best_is_skipped_and_resets_after_improvement():
+    applied = []
+    plans = iter([step(2), step(2), step(1), step(1)])
+
+    def apply(current, call):
+        applied.append((int(current[0, 0, 0]), call["level"]))
+        return current + np.uint8(call["level"])
+
+    result, trace = run_loop(
+        PHOTO,
+        plan=lambda *args: next(plans),
+        critic=fake_critic({0: -1.0, 2: -1.5, 1: -0.5, 20: 0.0}),
+        judge=None,
+        apply=apply,
+        budget=Budget(rounds=4, calls=8, patience=3),
+    )
+
+    assert applied == [(0, 2), (0, 1), (1, 1)]
+    assert trace["rounds"][1]["decision"].startswith("skipped")
+    assert result[0, 0, 0] == 1
+
+
+def test_single_step_critic_none_drops_ineligible_start(monkeypatch):
+    from agent.loop import run_agent
+    from tools.profile import build_style_profile
+
+    photo = np.full((16, 16, 3), 100, np.uint8)
+    profile = build_style_profile([photo], embed=lambda imgs: np.ones((len(imgs), 3)))
+    seen_start = []
+
+    monkeypatch.setattr("agent.loop.apply_call", lambda img, call, prof: np.full_like(img, 250))
+    monkeypatch.setattr(
+        "agent.loop.numeric.limits_passed", lambda numbers: {"lpips_input": False}
+    )
+
+    def fake_plan(current, refs, look, report, critique, history, **kwargs):
+        seen_start.append(int(current[0, 0, 0]))
+        return {"valid": True, "observed_difference": "", "action": {"tool": "no_change"}}
+
+    monkeypatch.setattr("agent.loop.planner.plan", fake_plan)
+
+    result, _ = run_agent(
+        photo,
+        [photo],
+        profile,
+        perceptual=lambda a, b: 0.0,
+        start={"tool": "moment_match", "alpha": 0.25},
+        critic="none",
+    )
+
+    assert seen_start == [100]
+    assert int(result[0, 0, 0]) == 100

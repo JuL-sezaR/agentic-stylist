@@ -77,7 +77,7 @@ def edit_loop(
     judge_fn = judge_fn or (lambda original, result: judge_edit(original, result, instruction))
     phrase, grow = target, GROW
     best, best_round, best_rank = image.copy(), 0, None
-    rounds, calls, reason = [], 0, "round_budget"
+    rounds, calls, refused, reason = [], 0, 0, "round_budget"
     for number in range(1, attempts + 1):
         entry = {"round": number, "target": phrase, "seed": number - 1, "grow": grow}
         rounds.append(entry)
@@ -88,6 +88,7 @@ def edit_loop(
         try:
             result = edit_fn(image, instruction, mask, seed=number - 1)
         except EditRefused as error:
+            refused += 1
             entry["decision"] = str(error)
             continue
         verdict = judge_fn(crop_around(image, mask), crop_around(result, mask))
@@ -116,7 +117,15 @@ def edit_loop(
         grow = 0.0 if "leaked_edit" in issues else GROW * (WIDE if "not_done" in issues else 1)
     note = f"{LABEL}: returned the result of round {best_round}"
     if best_round == 0:
-        note = "no attempt carried the instruction out: returned the photo unchanged"
+        if refused > 0 and refused == len(rounds):
+            note = "all attempts were refused by the safety checker: returned the photo unchanged"
+        elif refused > 0:
+            note = (
+                f"no attempt carried the instruction out ({refused} refused by safety checker): "
+                "returned the photo unchanged"
+            )
+        else:
+            note = "no attempt carried the instruction out: returned the photo unchanged"
     return best, {
         "rounds": rounds,
         "stop_reason": reason,

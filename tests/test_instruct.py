@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 
 from agent import router, vlm
 from agent.instruct import crop_around, edit_loop, judge_edit
@@ -140,3 +141,50 @@ def test_the_style_path_starts_from_the_low_match_and_steers(monkeypatch):
 
     assert np.array_equal(result, photo)
     assert seen == {"start": router.STYLE_START, "steered": True}
+
+
+def test_all_safety_refusals_report_safety_checker_in_note():
+    value, trace, _ = run([verdict(5)] * 3, refuse=(0, 1, 2))
+
+    assert value == 0 and trace["returned_round"] == 0
+    assert "safety checker" in trace["note"]
+
+
+def test_router_counts_route_call_and_wraps_invalid_route_reply():
+    _, trace = run_request(
+        PHOTO,
+        refs=[PHOTO],
+        instruction="make it blue",
+        route=lambda img, text, has_refs: {"mode": "both", "target": "the cup"},
+        style=lambda img, refs: (img, {"model_calls": 2}),
+        instruct=lambda img, text, target: (img, {"model_calls": 3}),
+    )
+    assert trace["model_calls"] == 6
+
+    def broken_route(img, text, has_refs):
+        raise vlm.NoAnswer("cut off")
+
+    with pytest.raises(RuntimeError, match="routing VLM reply was invalid"):
+        run_request(PHOTO, instruction="make it blue", route=broken_route)
+
+
+def test_router_run_style_transfers_back_to_full_resolution(monkeypatch):
+    large = np.full((600, 800, 3), 100, np.uint8)
+    transferred = []
+
+    monkeypatch.setattr("agent.router.build_style_profile", lambda refs: None)
+    monkeypatch.setattr(
+        "agent.router.run_agent",
+        lambda small, refs, profile, **kw: (small + np.uint8(10), {"model_calls": 1}),
+    )
+
+    def spy_transfer(full, small, small_result):
+        transferred.append((full.shape, small.shape))
+        return full + np.uint8(10)
+
+    monkeypatch.setattr("agent.router.transfer", spy_transfer)
+
+    out, trace = router.run_style(large, [large])
+
+    assert out.shape == large.shape and trace["model_calls"] == 1
+    assert transferred == [((600, 800, 3), (384, 512, 3))]
