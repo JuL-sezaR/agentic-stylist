@@ -81,3 +81,9 @@ def test_keep_invalid_caches_a_bad_answer_so_a_re_run_makes_no_call(tmp_path, mo
 
     assert len(made) == 1
     assert vlm.real_calls - before == 1
+
+
+def test_the_request_overrides_the_model_files_presence_penalty(tmp_path, calls):
+    vlm.ask([], "warm?", Answer, cache_dir=tmp_path)
+
+    assert calls[0]["options"]["presence_penalty"] == 0

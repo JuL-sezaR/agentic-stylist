@@ -12,7 +12,8 @@ from pydantic import BaseModel
 
 MODEL = "qwen3.5:9b"  # check: docs/decisions.md
 OLLAMA_URL = "http://localhost:11434/api/chat"
-OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192}
+# presence_penalty: the model file sets 1.5; 0 did better on B2 (docs/decisions.md)
+OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192, "presence_penalty": 0}
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "vlm"
 real_calls = 0  # requests this process sent to the model; cache hits do not count
 
