@@ -209,8 +209,8 @@ marked. ΔE00 is colour difference: lower is better. No test-split number is use
 ### 2. Claims the notebook must NOT make
 
 - "The agent beats no edit." The margin is 0.59 (0.00 to 1.17) and comes from the fixed start alone.
-- "The loop or the VLM adds value." Agent minus start is -0.01; agent minus the no-VLM grid is -0.13
-  (-0.67 to 0.36), both within noise.
+- "The loop or the VLM adds value." Agent minus start is -0.01; agent minus the no-VLM grid is -0.52
+  (-1.04 to -0.01, p 0.11); the grid uses the week 3 score, so this does not show the loop helps.
 - "The agent learns the expert's look." Reference style statistics do not track the expert (style
   term Spearman -0.08); the +0.42 critic correlation comes from the edit-size penalty.
 - "The oracle score of 7.05 is reachable." It picks the best of 24 edits using the expert's own image.
@@ -219,9 +219,10 @@ marked. ΔE00 is colour difference: lower is better. No test-split number is use
 - "Accepted means good." The judge accepted all four instruction examples, including the wrong one,
   and a coffee-cup edit with a broken cup was rated 5/5 (red-m4.md).
 - "Instruction edits work." One of four was right, by hand.
-- "Full resolution is lossless." The worst photo (a0601) fails the detail check (1.72 times).
+- "Full resolution is lossless." The worst case (a0601) has 1.72 times the original's detail energy.
 - "The week 3 agent is the agent." It returned the input unchanged on 47 of 50 images; use it only as history.
-- "The speeds are measured results." s/image was taken on a shared GPU, and all model answers came from cache.
+- "The speeds are measured results." s/image was taken on a shared GPU; check how many answers were cached
+  before quoting it (113 of 174 calls in the committed agent run were new).
 - "B2 is a fair baseline." Its prompt was revised once and not tuned further.
 - "The style distance is a score." It is a stop signal only (task-m2-report.md concern 2).
 
@@ -229,8 +230,8 @@ marked. ΔE00 is colour difference: lower is better. No test-split number is use
 
 - Untested idea: learn the expert's change from the references' before and after pairs (the setting
   rule forbids this today, so it is a team decision first; decisions.md "For the team").
-- Untested idea: set each slider's direction in code from measured medians, not from the planner's
-  reading (task-m3-report.md concern 4, not done).
+- Done in week 4, now the default: each slider's direction comes from the measured numbers. The gain
+  (0.07 ΔE00, -0.13 to 0.33) is within noise.
 - Untested idea: calibrate the instruction judge on labelled good and bad edits before trusting
   "accepted" (red-m4 found a defect question gave 3/5 to all five results, so that fix alone is not enough).
 
