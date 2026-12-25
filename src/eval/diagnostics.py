@@ -17,12 +17,13 @@ def style_swd(image: np.ndarray, profile: StyleProfile) -> float:
 
     Lower is closer to the look. Units are Lab units; the directions are fixed by SEED.
     """
-    directions = np.random.default_rng(SEED).normal(size=(PROJECTIONS, 3))
+    rng = np.random.default_rng(SEED)
+    directions = rng.normal(size=(PROJECTIONS, 3))
     directions /= np.linalg.norm(directions, axis=1, keepdims=True)
-    references = np.sort(profile.sample @ directions.T, axis=0)
-    levels = (np.arange(len(references)) + 0.5) / len(references)
-    pixels = np.quantile(to_lab(image).reshape(-1, 3) @ directions.T, levels, axis=0)
-    return float(np.abs(pixels - references).mean())
+    pixels = to_lab(image).reshape(-1, 3)
+    pixels = pixels[rng.integers(0, len(pixels), len(profile.sample))]  # as many as the profile has
+    sides = [np.sort(points @ directions.T, axis=0) for points in (pixels, profile.sample)]
+    return float(np.abs(sides[0] - sides[1]).mean())
 
 
 def clip_cosine(image: np.ndarray, profile: StyleProfile, *, embed=clip_embed) -> float:
