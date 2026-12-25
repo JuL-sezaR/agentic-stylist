@@ -3,7 +3,7 @@
 An agent that gives a photo the look of reference images: a vision-language model plans an edit,
 tools apply it, a critic scores it, and the loop repeats until the result is good enough.
 
-**Status:** week 1 (setup). Plan and task owners: [Todo.md](Todo.md).
+**Status:** week 2 (baselines B0 to B2 and the experiment runner). Plan and task owners: [Todo.md](Todo.md).
 
 ## Setup
 
@@ -62,6 +62,19 @@ uv run python scripts/prepare_fivek.py
 The last one renders FiveK to the aligned sRGB pairs that every experiment uses. The Unsplash zip
 comes from <https://unsplash.com/data/lite/latest>. The committed splits are in `splits/`; the test
 ids are frozen.
+
+## Experiments
+
+```powershell
+uv run python scripts/run_experiment.py --config configs/b1.yaml
+```
+```powershell
+uv run python scripts/run_diagnostics.py
+```
+
+One config per run (`configs/README.md`); results go to `results/<name>/`. B2 needs Ollama running.
+`run_diagnostics.py` needs B1's images, so run `configs/b1.yaml` first. The test split is frozen:
+running it needs `--allow-test`.
 
 ## Asking the VLM
 
