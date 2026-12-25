@@ -20,6 +20,8 @@ def fake_critic(scores, *, matched=(), ineligible=()):
         value = int(result[0, 0, 0])
         return {
             "score": scores[value],
+            "style_distance": -scores[value],
+            "edit_size": float(value),
             "matched": value in matched,
             "eligible": value not in ineligible,
             "passes": {"limit": value not in ineligible},

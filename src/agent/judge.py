@@ -12,14 +12,17 @@ from agent.b2 import REFS_SHOWN, small_copy
 from agent.issues import ISSUES
 
 PROMPT = Path(__file__).resolve().parents[2] / "configs" / "prompts" / "judge.txt"
-ACCEPTABLE = 4  # lowest style_match and naturalness, 1 to 5, that lets the loop accept
+# the lowest verdict that lets the loop accept, set so that expert C's own retouches pass
+# (dev ids 1 to 10: style_match 2, naturalness 3 to 4; docs/decisions.md)
+MIN_STYLE, MIN_NATURAL = 2, 3
 
 
-class Verdict(BaseModel):
-    style_match: int = Field(ge=1, le=5)
-    naturalness: int = Field(ge=1, le=5)
+class Verdict(BaseModel):  # the model writes the fields in this order: look first, then score
+    comparison: str
     issues: list[Literal[tuple(ISSUES)]] = Field(max_length=5)
     suggested_fix: str
+    style_match: int = Field(ge=1, le=5)
+    naturalness: int = Field(ge=1, le=5)
 
 
 def judge(
@@ -44,4 +47,4 @@ def accepts(verdict: dict | None) -> bool:
     """No usable verdict is no veto: the numeric critic has already passed the result."""
     if not verdict or not verdict["valid"]:
         return True
-    return min(verdict["style_match"], verdict["naturalness"]) >= ACCEPTABLE
+    return verdict["style_match"] >= MIN_STYLE and verdict["naturalness"] >= MIN_NATURAL
