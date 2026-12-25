@@ -71,35 +71,35 @@
 
 ## Tasks
 
-- [ ] **(B) Colour tools v1: `hist_match`, `moment_match`, `param_edit`**
+- [x] **(B) Colour tools v1: `hist_match`, `moment_match`, `param_edit`**
   - **What:** `hist_match` matches Lab channel histograms to the references. `moment_match` matches mean and spread. `param_edit` applies exposure, contrast, white balance, saturation and a tone curve. Each takes a strength α from 0 to 1.
   - **Why:** these are the main tools of the whole project. The planner can only reason about knobs that are interpretable.
   - **Done when:** each tool has a unit test and a before/after image saved in `docs/figs/`.
 
-- [ ] **(B) Style profile**
+- [x] **(B) Style profile**
   - **What:** a function that takes the reference images and returns their pooled Lab histograms, colour moments and a CLIP embedding.
   - **Why:** this is "the look" in numbers. The critic and tools both use it.
   - **Done when:** `build_style_profile(refs)` returns a saved object, tested on 5 FiveK references.
 
-- [ ] **(A) Tool schemas and the B2 baseline**
+- [x] **(A) Tool schemas and the B2 baseline**
   - **What:** describe each tool as a JSON schema (name, parameters, ranges). Write the planner prompt. B2 = one VLM call that returns tool calls, then we run them once.
   - **Why:** the same schemas and prompts are reused by the agent in Week 3, so B2 is also a dry run.
   - **Done when:** B2 runs on 10 dev images and produces valid tool calls at least 9 times out of 10 (fix the prompt if not).
 
-- [ ] **(A) Response caching**
+- [x] **(A) Response caching**
   - **What:** cache every VLM call on disk, keyed by prompt plus image hash plus model name.
   - **Why:** identical re-runs cost nothing and give identical answers, which makes experiments reproducible.
   - **Done when:** running B2 twice makes zero model calls the second time.
 
-- [ ] **(C) Experiment runner**
+- [x] **(C) Experiment runner**
   - **What:** `python run_experiment.py --config configs/exp1_b1.yaml` loads a split, runs a system, saves output images, a metrics CSV and per-image traces.
   - **Why:** every result in the report comes from this script.
   - **Done when:** it runs B0 on the dev set and writes a CSV.
 
-- [ ] **(C) Run B0, B1, B2 on the dev set and make the table**
+- [x] **(C) Run B0, B1, B2 on the dev set and make the table**
   - **Done when:** the README has a table with PSNR, SSIM, ΔE00 and LPIPS for each baseline, plus the cost per image (seconds, model calls).
 
-- [ ] **(B + C) Critic diagnostics, first pass**
+- [x] **(B + C) Critic diagnostics, first pass**
   - **What:** write the measuring functions: style distance (sliced-Wasserstein in Lab and CLIP cosine to the reference centroid), content change (LPIPS and edge SSIM versus the original), clipped-pixel percentage. Compute them on the dev set for B0, B1 and the expert target. Look at the values.
   - **Why:** we need to know what "good" looks like in numbers before choosing thresholds. The expert retouch tells us the target range.
   - **Done when:** a notebook shows the distribution of each diagnostic for B0, B1 and the expert target, and a first guess for each threshold is written in `docs/thresholds.md`.
