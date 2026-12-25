@@ -13,7 +13,7 @@ NEUTRAL = dict.fromkeys(
 
 
 def test_every_tool_has_its_name_in_its_schema_and_can_be_called():
-    assert set(TOOLS) == {"hist_match", "moment_match", "ot_transfer", "param_edit"}
+    assert set(TOOLS) == {"hist_match", "moment_match", "ot_transfer", "tone_match", "param_edit"}
     for name, (schema, _) in TOOLS.items():
         assert schema.model_fields["tool"].annotation.__args__ == (name,)
         settings = NEUTRAL if name == "param_edit" else {}
