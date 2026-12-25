@@ -1,0 +1,6 @@
+id,expert_gap_to_references,photo_gap_to_references,critic_score_expert,critic_score_result,expert_passes_limits,delta_e00_expert_as_reference,delta_e00,delta_e00_no_edit,delta_e00_start,delta_e00_b1,proposed,team_label
+a4478-_DSC9389,0.9236,0.4431,-1.7191,-0.3423,False,4.9565,22.8869,23.4264,22.6129,21.2418,reference mismatch,
+a0236-060526_142240__MG_8129,0.7418,0.6005,-1.3172,-0.3894,True,4.2085,21.9511,19.4595,21.9511,27.7783,reference mismatch,
+a1509-dvf_034,0.4140,0.3505,-0.8398,-0.3573,False,2.7730,18.0795,21.5471,18.0795,13.5714,reference mismatch,
+a0644-IMG_1680,0.5610,0.8597,-0.8533,-0.4765,True,6.3680,16.4291,19.5291,16.4291,18.6812,reference mismatch,
+a0061-jn_20080802_0003,0.3524,0.2729,-0.9751,-0.1172,True,5.2943,15.5332,16.6619,16.0995,18.7294,reference mismatch,
