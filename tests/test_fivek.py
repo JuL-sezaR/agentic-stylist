@@ -2,10 +2,12 @@ import struct
 
 import numpy as np
 import pytest
+import rawpy
 import tifffile
 from PIL import Image
 
 from eval import fivek
+from eval.align import resize
 
 # ProPhoto primaries as an ICC profile stores them: columns are XYZ (D50) of red, green, blue.
 PROPHOTO = np.array(
@@ -38,6 +40,15 @@ def matrix_profile(matrix: np.ndarray, gamma: float) -> bytes:
         tags[f"{channel}XYZ"] = b"XYZ " + bytes(4) + struct.pack(">3i", *xyz)
         tags[f"{channel}TRC"] = b"curv" + bytes(4) + struct.pack(">IH", 1, round(gamma * 256))
     return icc(tags)
+
+
+def test_the_rendering_is_the_one_docs_data_md_states():
+    assert fivek.RENDER == {
+        "use_camera_wb": True,
+        "output_color": rawpy.ColorSpace.sRGB,
+        "output_bps": 8,
+        "gamma": (2.4, 12.92),
+    }
 
 
 def test_read_profile_returns_the_matrix_and_gamma():
@@ -104,7 +115,8 @@ def test_convert_pair_writes_the_three_images_and_is_then_done(tmp_path, monkeyp
     rng = np.random.default_rng(0)
     photo = rng.integers(0, 256, (90, 120, 3), dtype=np.uint8).repeat(10, 0).repeat(10, 1)
     monkeypatch.setattr(fivek, "render_dng", lambda path: photo)
-    monkeypatch.setattr(fivek, "read_expert", lambda path: photo[10:810, 20:1044])
+    # the fake expert is the negative of the render, so a mixed-up output cannot go unnoticed
+    monkeypatch.setattr(fivek, "read_expert", lambda path: 255 - photo[10:810, 20:1044])
     monkeypatch.setattr(fivek, "align", lambda render, expert: render[10:810, 20:1044])
     write_pair(tmp_path / "source")
 
@@ -122,6 +134,11 @@ def test_convert_pair_writes_the_three_images_and_is_then_done(tmp_path, monkeyp
         "full/a1.jpg": (1024, 800),
     }
     assert not list(tmp_path.rglob("*.part.*"))
+    crop = photo[10:810, 20:1044]
+    written = {name: np.asarray(Image.open(tmp_path / name)) for name in sizes}
+    assert np.array_equal(written["input/a1.png"], resize(crop, (512, 400)))
+    assert np.array_equal(written["expert_c/a1.png"], resize(255 - crop, (512, 400)))
+    assert np.abs(written["full/a1.jpg"].astype(int) - crop).mean() < 10
 
 
 def test_skip_list_keeps_other_ids_and_drops_the_ones_that_now_work(tmp_path):

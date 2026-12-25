@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from eval.align import AlignmentError, align, residual_shift
+from eval.align import CHECK_EDGE, AlignmentError, align, residual_shift
 
 
 def scene(seed: int = 0, size: tuple[int, int] = (700, 900)) -> np.ndarray:
@@ -77,6 +77,20 @@ def test_align_refuses_an_expert_frame_larger_than_the_render():
 
     with pytest.raises(AlignmentError):
         align(whole[100:600, 100:800], retouch(whole))
+
+
+@pytest.mark.parametrize(("left_over", "accepted"), [(0.9, True), (1.1, False)])
+def test_align_keeps_a_pair_only_if_at_most_one_pixel_is_left(monkeypatch, left_over, accepted):
+    monkeypatch.setattr("eval.align.residual_shift", lambda first, second: left_over)
+    render = scene()
+    expert = retouch(render[13 : 13 + 640, 27 : 27 + 820])
+
+    assert CHECK_EDGE == 1024  # "one pixel" means one pixel at this size
+    if accepted:
+        assert align(render, expert).shape == expert.shape
+    else:
+        with pytest.raises(AlignmentError, match="px off"):
+            align(render, expert)
 
 
 def test_residual_shift_measures_a_known_offset():

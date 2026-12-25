@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from skimage.data import astronaut  # ships inside scikit-image, no download
 from torchvision.models import AlexNet_Weights
 
 from eval import metrics
@@ -16,7 +17,9 @@ def photo() -> np.ndarray:
     rng = np.random.default_rng(0)
     ramp = np.linspace(40, 200, 64)
     channels = [np.add.outer(ramp, ramp) / 2, np.tile(ramp, (64, 1)), np.tile(ramp[::-1], (64, 1))]
-    return (np.stack(channels, axis=2) + rng.normal(0, 3, (64, 64, 3))).clip(0, 255).astype(np.uint8)
+    return (
+        (np.stack(channels, axis=2) + rng.normal(0, 3, (64, 64, 3))).clip(0, 255).astype(np.uint8)
+    )
 
 
 def brighter(image: np.ndarray, levels: int) -> np.ndarray:
@@ -35,6 +38,19 @@ def lpips_on_cpu(monkeypatch):
     metrics._lpips_model.cache_clear()
     yield metrics.lpips
     metrics._lpips_model.cache_clear()
+
+
+def test_ssim_and_delta_e00_values_on_a_colour_photo():
+    image = astronaut()
+
+    assert metrics.ssim(image, brighter(image, 20)) == pytest.approx(0.8341, abs=1e-4)
+    assert metrics.delta_e00(image, brighter(image, 20)) == pytest.approx(5.483, abs=1e-3)
+
+
+def test_lpips_value_on_a_colour_photo(lpips_on_cpu):
+    image = astronaut()
+
+    assert lpips_on_cpu(image, brighter(image, 20)) == pytest.approx(0.01177, abs=5e-5)
 
 
 def test_identical_images():
