@@ -29,8 +29,39 @@ Check that it works:
 uv run python -c "import agent, tools, eval"
 ```
 ```powershell
+uv run python scripts/check_gpu.py
+```
+```powershell
 uv run pytest
 ```
+
+One LPIPS test is skipped until the AlexNet weights (233 MiB) are cached; this downloads them:
+
+```powershell
+uv run python -c "from eval import metrics; from skimage.data import astronaut; metrics.lpips(astronaut(), astronaut())"
+```
+
+## Data
+
+Read the licences in [docs/data.md](docs/data.md) first. Downloads resume per file: a re-run skips
+complete files, and an interrupted file starts again from the beginning.
+
+```powershell
+uv run python scripts/download_data.py fivek
+```
+```powershell
+uv run python scripts/download_data.py magicbrush
+```
+```powershell
+uv run python scripts/download_data.py unsplash --zip unsplash-research-dataset-lite-latest.zip
+```
+```powershell
+uv run python scripts/prepare_fivek.py
+```
+
+The last one renders FiveK to the aligned sRGB pairs that every experiment uses. The Unsplash zip
+comes from <https://unsplash.com/data/lite/latest>. The committed splits are in `splits/`; the test
+ids are frozen.
 
 ## Asking the VLM
 
@@ -49,15 +80,22 @@ Ollama must be running. Answers are cached in `.cache/vlm/`; delete that folder 
 
 ## Layout
 
+Each folder has a README saying what goes in it.
+
 | Path | Contents | Owner |
 |------|----------|-------|
 | `src/agent` | VLM access, planner, loop | A |
 | `src/tools` | colour and edit tools | B |
-| `src/eval` | metrics, experiments | C |
+| `src/eval` | metrics, critic numbers, traces | C |
+| `app` | demo and trace viewer | C |
 | `configs` | experiment configs and prompts | all |
-| `scripts` | one-off commands (download, benchmark) | all |
+| `scripts` | one-off commands (download, benchmark, experiments) | all |
+| `splits` | dev, test and reference image IDs | C |
+| `notebooks` | exploration and plots | all |
+| `results` | metric tables and plots for the report | C |
 | `traces` | per-run agent traces | all |
-| `docs` | proposal, decisions, data licences | all |
+| `tests` | pytest tests | all |
+| `docs` | proposal, decisions, data licences, figures | all |
 | `data` | datasets, **never committed** (licences) | - |
 
 Dependencies are pinned in `uv.lock`. Add one with `uv add <name>` and commit both

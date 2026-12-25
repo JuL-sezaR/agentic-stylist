@@ -74,6 +74,21 @@ def vram_gb(model: str) -> float:
     return next((m["size_vram"] / (1024**3) for m in loaded if m.get("name") in candidates), 0.0)
 
 
+def summarize(calls: list[tuple[float, bool]]) -> str:
+    """calls: (seconds, succeeded) in order. The first call includes the model load."""
+    warm = [seconds for seconds, ok in calls[1:] if ok]
+    failed = [f"#{n} after {seconds:.1f}s" for n, (seconds, ok) in enumerate(calls, 1) if not ok]
+    average = (
+        f"{sum(warm) / len(warm):.1f}s average of {len(warm)} successful calls"
+        if warm
+        else "no average (no later call succeeded)"
+    )
+    return (
+        f"valid {len(calls) - len(failed)}/{len(calls)}, first call {calls[0][0]:.1f}s, "
+        f"then {average}, failed: {', '.join(failed) or 'none'}"
+    )
+
+
 def main(models: list[str]) -> None:
     with tempfile.TemporaryDirectory() as tmp:  # fresh cache, so timings are real
         folder = Path(tmp)
@@ -81,23 +96,18 @@ def main(models: list[str]) -> None:
             Image.fromarray(getattr(skimage.data, name)()).save(folder / f"{name}.png")
 
         for model in models:
-            seconds, failures = [], set()
+            calls = []
             for number, (images, prompt, schema) in enumerate(CASES, 1):
-                start = time.perf_counter()
+                start, ok = time.perf_counter(), True
                 try:
                     answer = ask([folder / f"{n}.png" for n in images], prompt, schema,
                                  model=model, cache_dir=folder / "cache")
                     print(f"  {number:2} {json.dumps(answer)[:150]}", flush=True)
                 except Exception as error:  # a benchmark records every failure and goes on
-                    failures.add(number)
+                    ok = False
                     print(f"  {number:2} FAILED {type(error).__name__}: {error}"[:300], flush=True)
-                seconds.append(time.perf_counter() - start)
-            warm_samples = [s for idx, s in enumerate(seconds[1:], 2) if idx not in failures]
-            warm = sum(warm_samples) / len(warm_samples) if warm_samples else 0.0
-            first_call = seconds[0] if seconds else 0.0
-            print(f"{model}: valid {len(CASES) - len(failures)}/{len(CASES)}, "
-                  f"first call {first_call:.1f}s, then {warm:.1f}s average (valid calls), "
-                  f"VRAM {vram_gb(model):.1f} GiB\n")
+                calls.append((time.perf_counter() - start, ok))
+            print(f"{model}: {summarize(calls)}, VRAM {vram_gb(model):.1f} GiB\n")
 
 
 if __name__ == "__main__":

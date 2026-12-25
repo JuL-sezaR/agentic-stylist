@@ -11,8 +11,13 @@ Tested on an RTX 5080 Laptop GPU (16 GB), Ollama 0.40.21, with `scripts/bench_vl
 | `qwen3-vl:8b` (Q4_K_M) | 9/10 | 18.3 s | 6.6 GB |
 | Inkling 2 Mini (Unsloth UD-Q2_K_XL), stop strings fixed | 9/10 | 27.9 s | 9.7 GB |
 
-**Why:** valid on every prompt, about five times faster than the next, and it leaves roughly 10 GB for the other
-models. Apache 2.0. Pulled from the official Ollama library.
+The averages in this table include the failed calls, which ran long, so the 9/10 rows look slower
+than their successful calls were. `bench_vlm.py` now averages successful calls only. The Inkling
+row also needed a local `stop` option that the committed script does not set (see below).
+
+**Why:** valid on every prompt, about five times faster than the next, and it leaves about 8.7 GB
+for the other models (14.5 GB free minus 5.8 GB). Apache 2.0. Pulled from the official Ollama
+library, model id `6488c96fa5fa` (check with `ollama list`).
 
 **Not chosen:**
 - `qwen3-vl:8b`: this tag is a thinking build and ignored `think: false`; on the failed prompt it

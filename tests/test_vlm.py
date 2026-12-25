@@ -53,6 +53,20 @@ def test_changed_image_prompt_or_model_calls_again(tmp_path, calls):
     assert len(calls) == 4
 
 
+def test_an_answer_cut_off_by_the_context_limit_raises(tmp_path, monkeypatch):
+    reply = {"done_reason": "length", "message": {"content": '{"warm": tr'}}
+    monkeypatch.setattr(
+        vlm.urllib.request,
+        "urlopen",
+        lambda request, timeout: io.BytesIO(json.dumps(reply).encode()),
+    )
+
+    with pytest.raises(RuntimeError, match="ran out of context"):
+        vlm.ask([], "warm?", Answer, cache_dir=tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_invalid_answer_raises_and_is_not_cached(tmp_path, monkeypatch):
     monkeypatch.setattr(vlm, "_chat", lambda body: "not json")
 

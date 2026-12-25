@@ -1,0 +1,8 @@
+# docs (all)
+
+- `proposal.md`, `decisions.md` (done)
+- `data.md`: dataset licences, `data/` layout and the chosen FiveK sRGB rendering (done)
+- `models.md`: every model used, its source, size and licence
+- `thresholds.md` (week 2), `issues.md` and `failures-week3.md` (week 3)
+- `future.md` (after the week 4 freeze), `error-analysis.md` (week 5), the report PDF (week 6)
+- `figs/`: figures
