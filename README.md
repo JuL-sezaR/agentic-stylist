@@ -148,52 +148,52 @@ Dependencies are pinned in `uv.lock`. Add one with `uv add <name>` and commit bo
 
 **Dev set** (50 FiveK images, not the frozen test set), K = 5 references, scored against expert C at
 512 px long edge. Means, with 95% bootstrap intervals. s/image is measured on an RTX 5080 Laptop
-GPU with the models already loaded; model calls are the VLM answers a system needs (of the agent's
-187, 8 came from the cache).
+GPU, which other jobs shared during the agent run; model calls are the VLM answers a system needs.
 
 | System | PSNR (dB) ↑ | SSIM ↑ | ΔE00 ↓ | LPIPS ↓ | s/image | Model calls/image |
 |---|---:|---:|---:|---:|---:|---:|
 | B0, no edit | 19.53 (18.45 to 20.63) | 0.831 (0.800 to 0.860) | 10.62 (9.28 to 12.00) | 0.132 (0.116 to 0.147) | 0.00 | 0 |
 | B1, histogram match | 15.96 (14.98 to 16.94) | 0.675 (0.638 to 0.711) | 16.16 (14.69 to 17.70) | 0.295 (0.263 to 0.326) | 0.09 | 0 |
-| B1 at alpha 0.25 | 20.26 (19.18 to 21.36) | 0.838 (0.808 to 0.864) | 10.04 (8.88 to 11.22) | 0.136 (0.120 to 0.152) | 0.09 | 0 |
 | B2, one VLM call | 16.88 (15.94 to 17.85) | 0.746 (0.711 to 0.780) | 14.59 (13.20 to 16.03) | 0.232 (0.206 to 0.258) | 4.62 | 1 |
-| Agent (week 3 loop) | 19.82 (18.69 to 20.98) | 0.834 (0.802 to 0.863) | 10.42 (9.05 to 11.83) | 0.130 (0.113 to 0.146) | 13.9 | 3.7 |
+| **Agent** | 20.29 (19.19 to 21.41) | 0.845 (0.814 to 0.872) | 10.10 (8.89 to 11.37) | 0.125 (0.109 to 0.141) | 15.6 | 3.9 |
 
-Control without a VLM, not a system we propose: the best of 24 fixed edits and no edit, picked by the
-agent's numeric critic.
+The two fixed edits to hold the agent against. The second is the agent's own first step, so only what
+is left above it is the loop's work.
 
-| Control | PSNR (dB) ↑ | SSIM ↑ | ΔE00 ↓ | LPIPS ↓ | s/image | Model calls/image |
+| Fixed edit | PSNR (dB) ↑ | SSIM ↑ | ΔE00 ↓ | LPIPS ↓ | s/image | Model calls/image |
 |---|---:|---:|---:|---:|---:|---:|
-| Grid + numeric critic | 19.74 (18.63 to 20.88) | 0.834 (0.802 to 0.863) | 10.55 (9.18 to 11.93) | 0.131 (0.115 to 0.147) | 3.0 | 0 |
+| B1 at alpha 0.25 | 20.26 (19.18 to 21.36) | 0.838 (0.808 to 0.864) | 10.04 (8.88 to 11.22) | 0.136 (0.120 to 0.151) | 0.09 | 0 |
+| `moment_match` at 0.25, the agent's start | 20.30 (19.23 to 21.38) | 0.843 (0.812 to 0.870) | 10.04 (8.88 to 11.26) | 0.124 (0.110 to 0.140) | 0.09 | 0 |
 
-The critic's two score settings were tuned on dev ids 1 to 25 and ids 26 to 50 are held out from
-them (ΔE00). The held-out half is not untouched: the week 2 content and clipping limits were read off
-all 50, though none of the agent's 92 edits hit one.
+Kept from week 3, with the old score: its agent (ΔE00 10.42) and a control with no VLM, the best of
+24 fixed edits by the critic (10.55).
 
-| Images | B0 | B1 | B1 at 0.25 | B2 | Agent | Grid |
-|---|---:|---:|---:|---:|---:|---:|
-| tuning, 1 to 25 | 10.63 | 17.08 | 10.27 | 15.96 | 10.35 | 10.43 |
-| held out, 26 to 50 | 10.61 | 15.25 | 9.80 | 13.23 | 10.49 | 10.67 |
+| ΔE00 by images | B0 | B1 at 0.25 | Start alone | Agent | Week 3 agent |
+|---|---:|---:|---:|---:|---:|
+| tuning, 1 to 25 | 10.64 | 10.27 | 10.28 | 10.39 | 10.35 |
+| held out, 26 to 50 | 10.61 | 9.80 | 9.81 | 9.82 | 10.49 |
 
 **What this says.**
 
-- The agent beats B2 by 4.18 ΔE00 (paired 95% interval 2.48 to 5.92, better on 37 of 50 images),
-  **mainly because it hardly edits: 47 of its 50 results are the input unchanged.** Against no edit
-  it gains 0.20 (0.00 to 0.45), from three images. It has not learned the look.
-- `hist_match` at alpha 0.25 has a lower mean ΔE00 than the agent (0.38 lower; the interval, -0.20 to
-  0.97, includes zero). Alpha 0.25 was the best alpha on ids 1 to 25.
-- The grid control is level with the agent (agent 0.13 lower, -0.36 to 0.67), with no VLM and a fifth
-  of the time.
-- Matching fails badly at full strength; at low strength it is slightly ahead of no edit, not
-  conclusively. The references are five other scenes, and their statistics barely say which way to
-  edit: the critic's style term does not correlate with closeness to the expert (-0.08); only its
-  penalty on edit size does.
-- The tools are not the limit. Picking the best of the same 24 edits *with the expert's image* (an
-  oracle, never available to a system) would score ΔE00 7.05.
-- **For the team:** with reference photos alone we did not clearly beat no edit. Learning the expert's
-  change from the references' before and after pairs may be what it takes. Today's setting rule
-  forbids that, and we have not tested it.
+- **The loop adds nothing on these numbers.** Against its own start the agent is 0.06 ΔE00 worse
+  (paired 95% interval -0.16 to +0.34). It changed the start on 10 of 50 images: 5 better, 5 worse.
+- The agent is ahead of no edit by 0.52 ΔE00 (-0.18 to 1.20, not conclusive), and all of that comes
+  from the fixed low-strength match. B1 at 0.25 is level with it (0.07 lower).
+- It beats B2 by 4.49 ΔE00 (3.18 to 5.86), mainly because it edits far less.
+- Held out is not a clean confirmation: the start and its strength were chosen on ids 1 to 25, but
+  their numbers on ids 26 to 50 were already known.
+- The reference statistics barely say which way to edit (week 3: the style term does not correlate
+  with closeness to the expert). Picking the best of 24 edits *with the expert's image*, an oracle no
+  system may use, would score 7.05, so the tools are not the limit.
+- **For the team:** learning the expert's change from the references' before and after pairs may be
+  what it takes. Today's setting rule forbids that, and we have not tested it.
 
-Per-image numbers are in `results/` (`dev_table.csv`, `dev_paired.csv`, `critic/`), the failures in
+**Instruction edits** work only sometimes: of four MagicBrush dev examples one was right, one partial,
+one weak and one wrong, and the judge accepted all four. Pixels outside the mask are byte-identical.
+**Full resolution:** on 12 photos of about 10 megapixels the result keeps the original's fine detail
+(correlation 0.98, against 0.27 for enlarging the small result).
+
+Details are in [docs/decisions.md](docs/decisions.md); per-image numbers in `results/`
+(`dev_table.csv`, `dev_paired.csv`); week 3's failures in
 [docs/failures-week3.md](docs/failures-week3.md), the thresholds in
 [docs/thresholds.md](docs/thresholds.md).
