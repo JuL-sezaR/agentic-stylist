@@ -69,6 +69,7 @@ def run_loop(
         gain, accepted = 0.0, False
         if not step["valid"]:
             entry["decision"] = "invalid plan"
+            history.append(f"round {number}: your reply could not be read")  # a new prompt
         else:
             result = apply(best, step["action"])
             report = critic(result)
