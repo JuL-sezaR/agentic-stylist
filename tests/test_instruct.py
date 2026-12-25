@@ -1,5 +1,6 @@
 import numpy as np
 
+from agent import router
 from agent.instruct import crop_around, edit_loop
 from agent.router import run_request
 from tools.edit import EditRefused
@@ -85,3 +86,20 @@ def test_the_judge_is_shown_the_masked_part_enlarged():
 
     assert max(part.shape[:2]) == 448 and part.shape[1] > part.shape[0]
     assert part.mean() > 100  # mostly the masked square, not the black surroundings
+
+
+def test_the_style_path_starts_from_the_low_match_and_steers(monkeypatch):
+    seen = {}
+
+    def fake_agent(image, refs, profile, **options):
+        seen.update(options)
+        return image, {}
+
+    monkeypatch.setattr("agent.router.run_agent", fake_agent)
+    monkeypatch.setattr("agent.router.build_style_profile", lambda refs: None)
+    photo = np.full((8, 8, 3), 100, np.uint8)
+
+    result, _ = router.run_style(photo, [photo])
+
+    assert np.array_equal(result, photo)
+    assert seen == {"start": router.STYLE_START, "steered": True}

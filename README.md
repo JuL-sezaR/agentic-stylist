@@ -88,7 +88,7 @@ uv run python app/viewer.py
 uv run python scripts/run_experiment.py --config configs/b1.yaml
 ```
 ```powershell
-uv run python scripts/run_experiment.py --config configs/agent_start.yaml
+uv run python scripts/run_experiment.py --config configs/agent_start_steer.yaml
 ```
 ```powershell
 uv run python scripts/run_diagnostics.py
@@ -97,7 +97,7 @@ uv run python scripts/run_diagnostics.py
 uv run python scripts/report_dev.py
 ```
 ```powershell
-uv run python scripts/show_trace.py traces/agent_start/a0222-NKIM_MG_2635.json
+uv run python scripts/show_trace.py traces/agent_start_steer/a0222-NKIM_MG_2635.json
 ```
 
 `report_dev.py` needs these configs to have run: `b0`, `b1`, `b1_low`, `b2`, `grid`, `exp1_agent`,
@@ -155,7 +155,7 @@ GPU, which other jobs shared during the agent run; model calls are the VLM answe
 | B0, no edit | 19.53 (18.45 to 20.63) | 0.831 (0.800 to 0.860) | 10.62 (9.28 to 12.00) | 0.132 (0.116 to 0.147) | 0.00 | 0 |
 | B1, histogram match | 15.96 (14.98 to 16.94) | 0.675 (0.638 to 0.711) | 16.16 (14.69 to 17.70) | 0.295 (0.263 to 0.326) | 0.09 | 0 |
 | B2, one VLM call | 16.88 (15.94 to 17.85) | 0.746 (0.711 to 0.780) | 14.59 (13.20 to 16.03) | 0.232 (0.206 to 0.258) | 4.62 | 1 |
-| **Agent** | 20.29 (19.19 to 21.41) | 0.845 (0.814 to 0.872) | 10.10 (8.89 to 11.37) | 0.125 (0.109 to 0.141) | 15.6 | 3.9 |
+| **Agent** | 20.41 (19.32 to 21.50) | 0.846 (0.815 to 0.873) | 10.03 (8.86 to 11.24) | 0.124 (0.108 to 0.140) | 8.9 | 3.5 |
 
 The two fixed edits to hold the agent against. The second is the agent's own first step, so only what
 is left above it is the loop's work.
@@ -166,20 +166,22 @@ is left above it is the loop's work.
 | `moment_match` at 0.25, the agent's start | 20.30 (19.23 to 21.38) | 0.843 (0.812 to 0.870) | 10.04 (8.88 to 11.26) | 0.124 (0.110 to 0.140) | 0.09 | 0 |
 
 Kept from week 3, with the old score: its agent (ΔE00 10.42) and a control with no VLM, the best of
-24 fixed edits by the critic (10.55).
+24 fixed edits by the critic (10.55). The week 4 agent without measured slider directions scores 10.10.
 
 | ΔE00 by images | B0 | B1 at 0.25 | Start alone | Agent | Week 3 agent |
 |---|---:|---:|---:|---:|---:|
-| tuning, 1 to 25 | 10.63 | 10.27 | 10.28 | 10.39 | 10.35 |
-| held out, 26 to 50 | 10.61 | 9.80 | 9.81 | 9.82 | 10.49 |
+| tuning, 1 to 25 | 10.63 | 10.27 | 10.28 | 10.30 | 10.35 |
+| held out, 26 to 50 | 10.61 | 9.80 | 9.81 | 9.77 | 10.49 |
 
 **What this says.**
 
-- **The loop adds nothing on these numbers.** Against its own start the agent is 0.06 ΔE00 worse
-  (paired 95% interval -0.16 to +0.34). It changed the start on 10 of 50 images: 5 better, 5 worse.
-- The agent is ahead of no edit by 0.52 ΔE00 (-0.18 to 1.20, not conclusive), and all of that comes
-  from the fixed low-strength match. B1 at 0.25 is level with it (0.07 lower).
-- It beats B2 by 4.49 ΔE00 (3.18 to 5.86), mainly because it edits far less.
+- **The loop adds nothing measurable.** Against its own start the agent is 0.01 ΔE00 better (paired
+  95% interval -0.07 to +0.08). It changed the start on 15 of 50 images: 9 better, 6 worse.
+- The agent is ahead of no edit by 0.59 ΔE00 (0.00 to 1.17), only just, and all of it comes from the
+  fixed low-strength match. B1 at 0.25 is level with it.
+- Taking each slider's direction from the measured numbers helps a little and costs fewer calls, but
+  the gain (0.07 ΔE00, -0.13 to 0.33) is within noise.
+- It beats B2 by 4.56 ΔE00 (3.21 to 5.98), mainly because it edits far less.
 - Held out is not a clean confirmation: the start and its strength were chosen on ids 1 to 25, but
   their numbers on ids 26 to 50 were already known.
 - The reference statistics barely say which way to edit (week 3: the style term does not correlate
@@ -191,7 +193,7 @@ Kept from week 3, with the old score: its agent (ΔE00 10.42) and a control with
 **Instruction edits** work only sometimes: of four MagicBrush dev examples one was right, one partial,
 one weak and one wrong, and the judge accepted all four. Pixels outside the mask are byte-identical.
 **Full resolution:** on 12 photos of about 10 megapixels the result keeps the original's fine detail
-(correlation 0.98, against 0.27 for enlarging the small result).
+(correlation 0.98, against 0.26 for enlarging the small result).
 
 Details are in [docs/decisions.md](docs/decisions.md); per-image numbers in `results/`
 (`dev_table.csv`, `dev_paired.csv`); week 3's failures in

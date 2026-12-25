@@ -12,5 +12,5 @@ VLM prompts go in `prompts/`.
 | `start` | a tool call such as `{tool: moment_match, alpha: 0.25}`: where `agent` begins, or what `fixed` does |
 | `steer` | `agent` only: take each slider's direction from the measured numbers (default false) |
 
-`agent_start` is the system in use. `exp1_agent` is week 3's loop, `agent_hist` the same as
-`agent_start` from `hist_match`, `agent_start_steer` with `steer`, `start_only` the start without a loop.
+`agent_start_steer` is the system in use. `agent_start` is the same without `steer`, `agent_hist` is
+`agent_start` from `hist_match`, `start_only` the start without a loop, `exp1_agent` week 3's loop.

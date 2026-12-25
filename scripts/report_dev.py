@@ -16,16 +16,16 @@ from eval import runner
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-# agent_start is the system in use; agent is week 3's (cost from the input), start_only is
-# agent_start without its loop
+# agent_start_steer is the system in use and agent_start the same without steering; start_only is
+# it without its loop; agent is week 3's (cost from the input)
 SYSTEMS = (
     "b0", "b1", "b1_low", "b2", "grid", "agent",
     "start_only", "agent_hist", "agent_start", "agent_start_steer",
 )
-AGENT = "agent_start"
+AGENT = "agent_start_steer"
 PAIRS = (
     (AGENT, "b0"), (AGENT, "b2"), (AGENT, "b1_low"), (AGENT, "start_only"), (AGENT, "agent"),
-    ("agent_start_steer", AGENT), ("agent_hist", "b1_low"), ("start_only", "b0"),
+    (AGENT, "agent_start"), ("agent_hist", "b1_low"), ("start_only", "b0"),
     ("b1_low", "b0"), ("agent", "b0"), ("grid", "b0"),
 )
 TUNING = 25  # first dev ids, on which the critic was tuned
