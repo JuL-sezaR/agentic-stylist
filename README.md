@@ -273,7 +273,8 @@ bootstrap intervals; `p` is a paired Wilcoxon on ΔE00; "wins" is the share of i
 | agent without steering | 9.63 (8.24 to 11.02) | 20.48 | 0.127 | 85% | +0.05 (-0.04 to +0.19) | 0.50 | 3.65 | 2 |
 | words for reference numbers (no steering) | 9.76 (8.26 to 11.32) | 20.40 | 0.128 | 85% | +0.18 (-0.18 to +0.74) | 0.92 | 4.60 | 1 |
 
-What they say, on 20 images, where no difference from the full agent is significant:
+Against B2 every other row has p < 0.001. What they say, on 20 images, where no difference from the
+full agent is significant:
 
 - **No part of the loop has a measurable effect.** The start alone does as well as the whole agent,
   and on these 20 images even no edit is only 0.10 behind.
@@ -283,6 +284,25 @@ What they say, on 20 images, where no difference from the full agent is signific
 - **Region matching does not help** as a start, with or without the loop.
 - A described look instead of numbers is no different (+0.13 against the agent without steering,
   -0.36 to +0.74).
+
+**Experiment 1 on dev, K = 1, 3, 5, 10 references** (ΔE00, mean with 95% bootstrap interval;
+`results/exp1_k_sweep.csv` has PSNR, LPIPS, p values and win rates). Test ids not run.
+
+![Colour error against the number of references](results/k_sweep.png)
+
+| First 20 dev ids | K = 1 | K = 3 | K = 5 | K = 10 |
+|---|---:|---:|---:|---:|
+| B1 histogram match | 19.40 (16.21 to 22.90) | 17.85 (15.19 to 20.62) | 17.17 (14.66 to 19.96) | 16.86 (14.55 to 19.42) |
+| B2 single VLM call | 16.28 (13.66 to 19.30) | 15.77 (13.64 to 18.12) | 16.39 (14.36 to 18.55) | 15.56 (13.20 to 18.12) |
+| agent's start alone | 10.13 (8.69 to 11.56) | 9.75 (8.46 to 11.06) | 9.51 (8.12 to 10.95) | 9.45 (8.06 to 10.87) |
+| agent | 11.07 (9.21 to 13.00) | 10.10 (8.79 to 11.38) | 9.57 (8.23 to 10.96) | 10.00 (8.56 to 11.51) |
+| agent minus its start | +0.94 (0.13 to 1.97) | +0.36 (0.08 to 0.69) | +0.06 (-0.04 to 0.22) | +0.55 (-0.18 to 1.37) |
+
+- Agent and start beat B2 at every K (p < 0.001 on these 20).
+- **The loop does not help at any K, and with few references it does harm**: at K = 1 and K = 3 it
+  ends further from the expert than the edit it started from (p = 0.11 and 0.04).
+- More references help B1 and, a little, the start. Beyond 5 little changes.
+- On all 50 dev ids: B1 19.78, 16.76, 16.16, 16.09 and the start 10.60, 10.25, 10.04, 10.05.
 
 **Experiment 2, MagicBrush instruction edits**, first 30 dev turns (`results/exp2_summary.csv`, with
 intervals). L1, L2, CLIP-I and DINO are against MagicBrush's target; leakage is mean Lab change
