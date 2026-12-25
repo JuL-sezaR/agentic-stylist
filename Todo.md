@@ -15,27 +15,28 @@
   - **Why:** the report needs reproducible runs and an individual contribution statement. A clean structure now saves hours later. Datasets stay out of git because of their licences.
   - **Done when:** all three can clone, install and run a one-line import test.
 
-- [ ] **(B) Check the GPU setup**
+- [x] **(B) Check the GPU setup**
   - **What:** install a PyTorch build that supports the RTX 50-series (it needs a recent CUDA build, so check PyTorch's install page), run a small CUDA test, and note free VRAM.
   - **Why:** if the GPU stack is broken we find out on day 1, not in Week 4.
   - **Done when:** a script prints the GPU name and free VRAM and runs one tensor operation on the GPU.
 
-- [ ] **(C) Dataset download scripts**
+- [x] **(C) Dataset download scripts**
   - **What:** scripts for MIT-Adobe FiveK (originals plus expert retouches), MagicBrush and Unsplash Lite. Read each licence and write the terms in `docs/data.md`. Choose ONE sRGB rendering of the FiveK originals and write it down.
   - **Why:** PSNR and colour error only mean something if every experiment uses the same input rendering.
   - **Done when:** running the download script produces the same folder layout on any laptop.
+  - Checked on one laptop only, see #3.
 
-- [ ] **(C) Make the splits**
+- [x] **(C) Make the splits**
   - **What:** for FiveK, pick one expert, a dev set of 50 images, and a test subset of 100 to 250 images. For each test photo, list K reference photos from the same expert that never include the test photo. For MagicBrush, pick 100 to 200 test samples. Save the seed.
   - **Why:** if reference images leak from the test set, our results are fake.
   - **Done when:** split files are committed and a test proves test and reference sets do not overlap.
 
-- [ ] **(C) Metrics module with tests**
+- [x] **(C) Metrics module with tests**
   - **What:** PSNR, SSIM, ΔE00 (colour difference), LPIPS (perceptual difference). Test them on known pairs, for example identical images must give ΔE = 0.
   - **Why:** these numbers are 30% of our grade. They must be right.
   - **Done when:** `pytest` passes for all four metrics.
 
-- [ ] **(A) Choose the VLM backbone**
+- [x] **(A) Choose the VLM backbone**
   - **What:** test candidates on 10 sample prompts. Questions: does it return valid JSON reliably, how fast is it, does it fit in VRAM next to our other models? Candidates: Qwen3-VL-8B (fits the laptop), Qwen3.8-27B (check the quantized size, it is probably too big to share the GPU), Inkling 2 Small (594B parameters, hosted only, cannot run locally). Use only official model repos, not random re-uploads.
   - **Why:** the planner and critic depend on it. We also need to keep API costs at zero.
   - **Done when:** the decision is in `docs/decisions.md` and one function `ask(images, prompt, schema)` returns JSON with a disk cache.
