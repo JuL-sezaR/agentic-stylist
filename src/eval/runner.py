@@ -14,17 +14,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent import vlm
 from agent.b2 import run_b2
+from agent.grid import best_of_grid
+from agent.loop import run_agent
 from eval import metrics
 from tools.color import hist_match
 from tools.profile import build_style_profile
 
 RESAMPLES = 10_000
+LOW_ALPHA = 0.25  # of the b1_low control
 
 
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(pattern=r"^\w[\w.-]*$")  # a folder name under results/
-    system: Literal["b0", "b1", "b2"]
+    system: Literal["b0", "b1", "b1_low", "b2", "grid", "agent"]
     split: Literal["dev", "test"] = "dev"
     k: int = Field(default=5, ge=1, le=10)  # reference photos per image
 
@@ -37,6 +40,11 @@ def split_ids(splits: Mapping, name: str, allow_test: bool) -> list[str]:
     if name == "test" and not allow_test:
         raise ValueError("the test split is frozen: running it needs --allow-test")
     return splits[name]
+
+
+def run_name(config: Config, limit: int | None) -> str:
+    """The folder a run writes to: a limited run never overwrites the full results."""
+    return config.name if limit is None else f"{config.name}-limit{limit}"
 
 
 def load_image(folder: Path, image_id: str) -> np.ndarray:
@@ -56,10 +64,19 @@ def system_for(name: str, cache_dir: Path) -> Callable:
         result, trace = run_b2(image, refs, profile, cache_dir=cache_dir)
         return result, {"model_calls": 1, **trace}
 
+    def b1_low(image, refs, profile):
+        return hist_match(image, profile, alpha=LOW_ALPHA), {"model_calls": 0}
+
+    def agent(image, refs, profile):
+        return run_agent(image, refs, profile, cache_dir=cache_dir)
+
     return {
         "b0": lambda image, refs, profile: (image.copy(), {"model_calls": 0}),
         "b1": lambda image, refs, profile: (hist_match(image, profile), {"model_calls": 0}),
+        "b1_low": b1_low,
         "b2": b2,
+        "grid": best_of_grid,
+        "agent": agent,
     }[name]
 
 
@@ -114,14 +131,16 @@ def run_experiment(
     build_profile: Callable = build_style_profile,
     measure: Callable = score,
 ) -> pd.DataFrame:
-    """Run one system on a split and write metrics.csv, summary.csv, images and traces.
+    """Run one system on a split and write metrics.csv, summary.csv, images and traces
+    (to <name>-limit<N> when limited).
 
     The reference images are the expert's retouches of pool photos. A target's own retouch is read
     only after the system has answered, for scoring.
     """
     ids = split_ids(splits, config.split, allow_test)[:limit]
     system = system_for(config.system, cache_dir)
-    folder, trace_folder = out / config.name, traces / config.name
+    name = run_name(config, limit)
+    folder, trace_folder = out / name, traces / name
     for made in (folder / "outputs", trace_folder):
         made.mkdir(parents=True, exist_ok=True)
 

@@ -61,7 +61,9 @@ Higher-precision quantizations and a larger context were not tested.
   edge, and reads Lab statistics of the photo and of all 5 references pooled. It returns 1 to 3 tool
   calls, applied in order. Prompt: `configs/prompts/b2.txt`.
 - **An invalid B2 reply means no edit**, is counted in the `valid` column, and is cached
-  (`ask(..., keep_invalid=True)`): with temperature 0 a re-run would only repeat it.
+  (`ask(..., keep_invalid=True)`): with temperature 0 a re-run would only repeat it. A reply cut off
+  at the context limit is different: it raises before the cache write, so it is not cached and costs a
+  call again on a re-run (none happened in week 2: 50 of 50 replies were valid).
 - **Cost columns:** `seconds` covers building the style profile and running the system, after the
   models are loaded. `model_calls` is the number of VLM answers a system needs; `new_calls` is how
   many of them were really requested in that run.
@@ -104,8 +106,45 @@ Settings are no longer identical across images (the week 1 worry): on all 50 dev
 valid replies and 49 different plans; exposure ran from -0.8 to +0.5 and temperature from -0.6 to
 +0.5 (`param_edit`, 47 images), `hist_match` alpha from 0.4 to 0.8.
 
-## Surprise (week 2): the baselines lose to no edit
+## Surprise (week 2): the full-strength baselines lose to no edit
 
 On the dev set B1 and B2 score worse than B0 on every metric (README, Results). The reference photos
-show other scenes, so pooled colour statistics carry their content as well as expert C's style. This
-matters for the loop: see `docs/thresholds.md` before using the style distance as a score.
+show other scenes, so pooled colour statistics carry their content as well as expert C's style, and
+copying them fully does harm. At low strength it does not: `hist_match` at alpha 0.25 scores ΔE00
+10.04 against 10.62 for no edit (found by the week 2 review; the interval includes zero). See
+`docs/thresholds.md` before using the style distance as a score.
+
+## The agent loop (week 3)
+
+- **Loop** (`src/agent/loop.py`): each round the planner picks one call, the tool runs on the best
+  image so far (the input at first), the numeric critic checks the result against the *input*, and
+  the judge looks at it if it passed the limits. A rejected move is never built on. The planner is
+  told what was tried, why it lost, and may answer `no_change`.
+- **One score** (`src/eval/critic.py`): minus the style distance minus 0.5 x (mean Lab change / 10).
+  It ranks results for best-so-far, decides stalling and picks what is returned. No edit is always a
+  candidate and always eligible.
+- **Style distance:** 5th, 50th and 95th lightness percentiles, lightness spread, mean chroma and,
+  at half weight, mean b. The target is the references' median; a difference inside their typical
+  leave-one-out deviation counts as zero, and getting closer than that earns nothing.
+- **Hard limits:** content LPIPS, edge SSIM, new clipping and lightness rank order
+  (`docs/thresholds.md`). A result over any limit is never returned, whatever the judge says.
+- **Stops:** `accepted` (style distance at most 0.05 and the judge does not object; an input that is
+  already there is returned with no model call), `stalled` (2 rounds gaining less than 0.02),
+  `round_budget` (4), `call_budget` (8 planner and judge requests), `planner_done` (`no_change`).
+- **Judge:** it can only veto acceptance. It never changes the score or saves a result that failed
+  a limit, and an unreadable reply is no veto. The bar (style_match >= 2, naturalness >= 3) was set
+  so that expert C's own retouches of dev ids 1 to 10 pass; with a bar of 4 the judge vetoed them
+  all. Its `style_match` gave 2 to the expert, to B1 and to untouched photos alike, so it carries
+  almost no information about style.
+- **Tuning:** `EDIT_WEIGHT` 0.5 and `TOLERANCE_SCALE` 1.0 were checked on dev ids 1 to 25 against
+  expert C (`scripts/calibrate_critic.py`, `results/critic/calibration.csv`): they are the best of
+  24 settings there. Ids 26 to 50 are held out. The differences between good settings are within
+  noise. The content and clipping limits are the week 2 ones, read off all 50 ids, so the held-out
+  half is not fully clean; the style scales and weights were fixed by hand and not tuned.
+- **Critic against the expert** (`results/critic/correlation.csv`, `results/critic_vs_truth.png`):
+  the week 2 sliced distance has a mean per-image Spearman correlation of -0.11 with closeness to the
+  expert (wrong sign), the new score +0.42 (+0.47 held out). The style term alone is still -0.08:
+  **the correlation comes from the edit-size penalty, not from the references.**
+- **`grid` control:** the best eligible of 24 fixed tool calls and no edit, ranked by the same score,
+  no VLM. **`b1_low`:** `hist_match` at alpha 0.25, which is also the best alpha on ids 1 to 25.
+- **The agent never sees** the references' unedited originals or any retouch of the photo it edits.

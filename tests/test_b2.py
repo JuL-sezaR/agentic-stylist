@@ -117,8 +117,17 @@ def test_a_run_killed_while_writing_leaves_no_broken_image_behind(tmp_path, monk
     with monkeypatch.context() as patch:
         patch.setattr(Image.Image, "save", killed)
         with pytest.raises(KeyboardInterrupt):
-            b2._small_copy(np.zeros((8, 8, 3), np.uint8), tmp_path)
+            b2.small_copy(np.zeros((8, 8, 3), np.uint8), tmp_path)
 
-    path = b2._small_copy(np.zeros((8, 8, 3), np.uint8), tmp_path)
+    path = b2.small_copy(np.zeros((8, 8, 3), np.uint8), tmp_path)
 
     assert Image.open(path).size == (8, 8)
+
+
+def test_the_difference_is_references_minus_photo():
+    dark, bright = np.full((8, 8, 3), 40, np.uint8), np.full((8, 8, 3), 200, np.uint8)
+    look = build_style_profile([bright], embed=lambda images: np.ones((len(images), 3)))
+
+    text = b2.build_prompt(dark, look, 1)
+
+    assert "references minus photo: lightness mean +" in text

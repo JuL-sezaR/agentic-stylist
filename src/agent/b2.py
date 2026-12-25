@@ -10,8 +10,8 @@ from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
 from agent import vlm
-from tools.color import hist_match, moment_match, param_edit
 from tools.profile import StyleProfile, colour_stats, lab_stats
+from tools.registry import apply_call
 from tools.schemas import HistMatch, MomentMatch, ParamEdit
 
 PROMPT = Path(__file__).resolve().parents[2] / "configs" / "prompts" / "b2.txt"
@@ -26,16 +26,11 @@ class Plan(BaseModel):
 
 def apply_calls(image: np.ndarray, calls: Sequence[Mapping], profile: StyleProfile) -> np.ndarray:
     for call in calls:
-        settings = {name: value for name, value in call.items() if name != "tool"}
-        if call["tool"] == "param_edit":
-            image = param_edit(image, **settings)
-        else:
-            match = {"hist_match": hist_match, "moment_match": moment_match}[call["tool"]]
-            image = match(image, profile, **settings)
+        image = apply_call(image, call, profile)
     return image
 
 
-def _small_copy(image: np.ndarray, folder: Path) -> Path:
+def small_copy(image: np.ndarray, folder: Path) -> Path:
     """`image` as a PNG of at most LONG_EDGE, named by its pixels."""
     name = hashlib.sha256(f"{image.shape}{LONG_EDGE}".encode() + image.tobytes()).hexdigest()
     path = folder / f"{name}.png"
@@ -73,7 +68,7 @@ def run_b2(
 ) -> tuple[np.ndarray, dict]:
     """(edited image, trace). An invalid reply leaves the image unchanged and says so."""
     shown = list(refs[:REFS_SHOWN])
-    paths = [_small_copy(picture, cache_dir / "images") for picture in [image, *shown]]
+    paths = [small_copy(picture, cache_dir / "images") for picture in [image, *shown]]
     try:
         prompt = build_prompt(image, profile, len(shown))
         plan = vlm.ask(paths, prompt, Plan, cache_dir=cache_dir, keep_invalid=True)

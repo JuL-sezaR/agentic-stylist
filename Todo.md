@@ -127,44 +127,44 @@
 
 ## Tasks
 
-- [ ] **(A) Tool registry and planner loop**
+- [x] **(A) Tool registry and planner loop**
   - **What:** a registry where every tool has a name, schema and function. The loop keeps three things: the current image, the best image so far with its score, and the list of actions already tried.
   - **Why:** remembering what was tried stops the agent repeating a move the critic already rejected.
   - **Done when:** the loop runs for up to 4 rounds on one image and logs each round.
 
-- [ ] **(A) Stopping rule and best-so-far guard**
+- [x] **(A) Stopping rule and best-so-far guard**
   - **What:** stop when (1) accepted, (2) the combined score improves by less than ε for 2 rounds, or (3) 4 rounds or the call budget is reached. Always return the best state seen that passes the hard constraints.
   - **Why:** this is the "clear stopping rule" the brief demands, and it guarantees the loop never returns something worse than it already had.
   - **Done when:** a test with a fake critic proves each of the three stops and the best-so-far return.
 
-- [ ] **(C) Numeric critic**
+- [x] **(C) Numeric critic**
   - **What:** turn the Week 2 diagnostics into one module that returns style score, content score, clipped-pixel percentage and a pass/fail for each. Use the thresholds from `docs/thresholds.md`.
   - **Why:** numbers are the reliable part of the critic. The VLM is not trusted for numbers.
   - **Done when:** the critic returns a JSON report for any (original, result, references) triple.
 
-- [ ] **(A) VLM judge and issue vocabulary**
+- [x] **(A) VLM judge and issue vocabulary**
   - **What:** the VLM sees the original, the result and the references, and returns JSON: style_match (1 to 5), naturalness (1 to 5), a list of issues from a fixed vocabulary (too_warm, crushed_blacks, blown_highlights, oversaturated, halo, ...) and one suggested fix.
   - **Why:** a fixed vocabulary lets us map each issue to a tool knob, so the critique changes the next action.
   - **Done when:** valid JSON on 9 of 10 test images.
 
-- [ ] **(A + B) Issue-to-knob table**
+- [x] **(A + B) Issue-to-knob table**
   - **What:** a table in `docs/issues.md`, for example blown_highlights → lower highlights in `param_edit`, or reduce α, or protect the sky.
   - **Done when:** every issue in the vocabulary has at least one knob, and the planner prompt includes the table.
 
-- [ ] **(B) Colour tools v2: `ot_transfer`, tuned strengths**
+- [x] **(B) Colour tools v2: `ot_transfer`, tuned strengths**
   - **What:** add sliced optimal-transport colour transfer. Make sure all tools accept strength α and never produce NaNs or out-of-range values.
   - **Done when:** each tool has a test with extreme inputs (all-black image, all-white image).
 
-- [ ] **(C) Trace logger**
+- [x] **(C) Trace logger**
   - **What:** one JSON file per run: each round's tool, parameters, diagnostics, critique, and the decision to continue or stop.
   - **Why:** the traces feed the demo, the error analysis and the report figures.
   - **Done when:** a small script prints a run as readable text.
 
-- [ ] **(All) First full run and a look at the failures**
+- [x] **(All) First full run and a look at the failures**
   - **What:** run the loop on 10 dev images. Open the traces. Write down every way it went wrong.
   - **Done when:** `docs/failures-week3.md` lists the failures and who fixes each one.
 
-- [ ] **(C) Compare the loop against B1 and B2 on the 50-image dev set**
+- [x] **(C) Compare the loop against B1 and B2 on the 50-image dev set**
   - **Why:** a first honest look. It is fine if the loop is not better yet. We need to know by how much and why.
 
 ## Notes

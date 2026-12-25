@@ -12,6 +12,12 @@ class _Call(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class NoChange(_Call):
+    """Leave the photo as it is."""
+
+    tool: Literal["no_change"]
+
+
 class HistMatch(_Call):
     """Match the Lab histograms of the photo to the references: copies their tone and colours."""
 
@@ -23,6 +29,13 @@ class MomentMatch(_Call):
     """Match only the mean and spread of each Lab channel to the references: gentler."""
 
     tool: Literal["moment_match"]
+    alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
+
+
+class OtTransfer(_Call):
+    """Sliced optimal transport of the photo's colours to the references': matches them jointly."""
+
+    tool: Literal["ot_transfer"]
     alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
 
 

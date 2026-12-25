@@ -4,7 +4,7 @@
     uv run python scripts/run_experiment.py --config configs/b2.yaml --limit 10
 
 Writes results/<name>/metrics.csv and summary.csv; images go to results/<name>/outputs/ and one
-trace per image to traces/<name>/ (both git-ignored). The test split is frozen until the final
+trace per image to traces/<name>/ (both git-ignored). With --limit N the folder is <name>-limit<N>. The test split is frozen until the final
 runs: it needs --allow-test. VLM answers are cached, so a re-run resumes where it stopped.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from eval import runner
+from eval import metrics, runner
 from tools.profile import build_style_profile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,8 +45,10 @@ def main() -> None:
     splits = json.loads((ROOT / "splits" / "fivek.json").read_text("utf-8"))
     ids = runner.split_ids(splits, config.split, args.allow_test)[: args.limit]
     require_images(ids, splits, config.k)
-    if config.system != "b0":  # load CLIP before the clock starts
-        build_style_profile([np.zeros((32, 32, 3), np.uint8)])
+    blank = np.zeros((64, 64, 3), np.uint8)
+    metrics.lpips(blank, blank)  # load LPIPS and CLIP before the clock starts
+    if config.system != "b0":
+        build_style_profile([blank])
 
     rows = runner.run_experiment(
         config,
@@ -58,12 +60,13 @@ def main() -> None:
         limit=args.limit,
     )
 
-    print(f"\n{config.name}: {config.split} split, {len(rows)} images, K={config.k}")
+    name = runner.run_name(config, args.limit)
+    print(f"\n{name}: {config.split} split, {len(rows)} images, K={config.k}")
     print(runner.summarize(rows).round(4).to_string())
     print(f"model requests made in this run: {rows.new_calls.sum()}")
     if config.system == "b2":
         traces = [
-            json.loads((ROOT / "traces" / config.name / f"{i}.json").read_text("utf-8"))
+            json.loads((ROOT / "traces" / name / f"{i}.json").read_text("utf-8"))
             for i in rows.id
         ]
         plans, spread = runner.plan_spread(traces)

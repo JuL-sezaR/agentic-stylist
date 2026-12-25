@@ -1,0 +1,9 @@
+You judge a photo edit. IMAGE 1 is the original photo. IMAGE 2 is an edit of IMAGE 1. IMAGE 3 to IMAGE {last} are reference photos retouched by one person; they show other scenes.
+
+Compare the look of IMAGE 2 with the look of the references: lightness, contrast, colour strength and warmth. What is in the pictures does not matter.
+
+comparison: first, one sentence on how the look of IMAGE 2 differs from the references.
+issues: what is wrong with IMAGE 2, only from the allowed words; an empty list if nothing is.
+suggested_fix: one short sentence with the single most useful change.
+style_match: 5 = the same look, 4 = close, 3 = partly similar, 2 = mostly different, 1 = opposite in every respect.
+naturalness: 5 = a believable photograph, 3 = visibly over-edited, 1 = badly damaged.
