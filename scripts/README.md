@@ -16,3 +16,7 @@ Commands you run by hand. Reusable logic belongs in `src/`.
   shows the saved run (done)
 - `try_local_edit.py`: local edits on MagicBrush dev; `check_instruction.py`: leakage and CLIP
   numbers; `check_fullres.py`: the full-resolution checks (done)
+- `measure_cost.py`: seconds, VLM calls, tokens and GPU memory per system; `error_analysis.py`: the
+  worst tenth of dev with a proposed class (done)
+- `report_week5.py`: ablation table, K sweep table and plot; `run_magicbrush.py`: experiment 2
+  (done)

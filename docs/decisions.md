@@ -221,3 +221,21 @@ applies, so week 3's agent and grid rows can be repeated.
   from the accepted one (the unedited photo already differs by 0.23, two renderings of one file) and
   the fine detail correlates 0.98 with the original's, against 0.26 for enlarging the small result.
   Outside a local edit the detail is untouched (1.000).
+
+## Week 5: ablations, K sweep and statistics
+
+- **Statistics** (`eval/stats.py`): 95% percentile bootstrap over images (10 000 resamples, seed 0),
+  paired Wilcoxon against B2, and the share of images strictly better than B2.
+- **Ablations** use the first 20 dev ids and change one thing in `agent_start_steer`:
+  *single round, no critic*: one planned call on the start, returned unchecked (no hard limit, score or
+  judge; the planner still reads the numbers). *Numeric critic only*: the judge is never asked, so it
+  cannot veto acceptance or damage. *VLM critic only*: the judge's `style_match + naturalness` (of 10)
+  ranks results, no hard limit applies, and "accepted" means 10 of 10; the planner still reads the
+  numbers, so this removes the critic's numbers, not all numbers. *Words for reference numbers*: the
+  model first describes the references (all K shown), the planner reads that instead of the measured
+  table, and steering is off because it needs the numbers; compare it with `agent_start`.
+- **No region tools** is the full agent: the planner is not offered one. To measure what they would
+  add, `region_match` 0.25 replaces the start (`ablation_region_start`, and `_only` without the loop).
+- **K sweep:** B1 and the start alone on all 50 dev ids, B2 and the agent on the first 20, to save
+  GPU time; the plot compares all four on those 20.
+- **Cost** is measured on 5 dev images with an empty VLM cache (`scripts/measure_cost.py`).

@@ -3,7 +3,7 @@
 An agent that gives a photo the look of reference images: a vision-language model plans an edit,
 tools apply it, a critic scores it, and the loop repeats until the result is good enough.
 
-**Status:** week 4, first complete version (style, instruction edits, full resolution, trace viewer). Plan and task owners: [Todo.md](Todo.md).
+**Status:** week 5, experiments and ablations on the dev set; the test splits are still untouched. Plan and task owners: [Todo.md](Todo.md).
 
 ## Setup
 
@@ -106,6 +106,57 @@ uv run python scripts/show_trace.py traces/agent_start_steer/a0222-NKIM_MG_2635.
 running.
 `run_diagnostics.py` needs B1's images, so run `configs/b1.yaml` first. The test split is frozen:
 running it needs `--allow-test`.
+
+## Week 5 runs
+
+Dev set. Ollama must be running, except for B1 and the start alone.
+
+```powershell
+foreach ($c in "no_critic","numeric_critic","vlm_critic","region_start","region_start_only","text_refs") { uv run python scripts/run_experiment.py --config configs/ablation_$c.yaml }
+```
+```powershell
+foreach ($k in 1,3,10) { foreach ($c in "b1","start_only") { uv run python scripts/run_experiment.py --config configs/$c.yaml --k $k --out results/k_sweep } }
+```
+```powershell
+foreach ($k in 1,3,10) { foreach ($c in "b2","agent_start_steer") { uv run python scripts/run_experiment.py --config configs/$c.yaml --k $k --first 20 --out results/k_sweep } }
+```
+```powershell
+uv run python scripts/report_week5.py
+```
+```powershell
+uv run python scripts/measure_cost.py
+```
+```powershell
+uv run python scripts/error_analysis.py
+```
+```powershell
+uv run python scripts/run_magicbrush.py --limit 30
+```
+```powershell
+uv run python -m nbconvert --to notebook --execute --inplace notebooks/final.ipynb
+```
+
+### Test runs (the team, after the code is frozen)
+
+Not run yet. Experiment 1 on the first 100 test ids (raise `--first` up to 200), K = 5 then the sweep:
+
+```powershell
+foreach ($c in "b0","b1","start_only","b2","agent_start_steer") { uv run python scripts/run_experiment.py --config configs/$c.yaml --split test --first 100 --allow-test }
+```
+```powershell
+foreach ($k in 1,3,10) { foreach ($c in "b1","start_only","b2","agent_start_steer") { uv run python scripts/run_experiment.py --config configs/$c.yaml --k $k --split test --first 100 --allow-test --out results/k_sweep } }
+```
+```powershell
+uv run python scripts/report_week5.py --split test --first 100
+```
+
+Experiment 2 on the 150 MagicBrush test turns:
+
+```powershell
+uv run python scripts/run_magicbrush.py --split test --allow-test
+```
+
+Experiment 3 (Unsplash, independent judge, human study) has no runner yet.
 
 ## Asking the VLM
 
