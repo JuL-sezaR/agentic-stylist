@@ -22,12 +22,15 @@ def mask_from_rgba(mask_img: Image.Image, size: tuple[int, int]) -> np.ndarray:
     return np.array(alpha) == 0
 
 
-def dev_turns() -> list[dict]:
-    """The dev turns of splits/magicbrush.json, in that order. The test ids are never read."""
-    wanted = json.loads((ROOT / "splits" / "magicbrush.json").read_text("utf-8"))["dev"]
+def turns(split: str = "dev", *, allow_test: bool = False) -> list[dict]:
+    """The turns of splits/magicbrush.json, in that order. The test split is frozen: it is read only
+    with `allow_test`."""
+    if split == "test" and not allow_test:
+        raise ValueError("the test split is frozen: running it needs --allow-test")
+    wanted = json.loads((ROOT / "splits" / "magicbrush.json").read_text("utf-8"))[split]
     order = {(str(turn["img_id"]), turn["turn_index"]): number for number, turn in enumerate(wanted)}
     found = {}
-    for path in sorted(DATA.glob("dev-*.parquet")):
+    for path in sorted(DATA.glob(f"{split}-*.parquet")):
         for row in pq.read_table(path).to_pylist():
             key = (str(row["img_id"]), row["turn_index"])
             if key in order:
@@ -42,5 +45,9 @@ def dev_turns() -> list[dict]:
                     "mask": mask_from_rgba(_picture(row["mask_img"]), source.size),
                 }
     if len(found) != len(order):
-        raise FileNotFoundError(f"found {len(found)} of {len(order)} dev turns under {DATA}")
+        raise FileNotFoundError(f"found {len(found)} of {len(order)} {split} turns under {DATA}")
     return [found[number] for number in range(len(order))]
+
+
+def dev_turns() -> list[dict]:
+    return turns("dev")

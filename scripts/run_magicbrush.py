@@ -1,6 +1,7 @@
 """Experiment 2 on MagicBrush DEV turns: a single editor pass against ground, edit, judge, retry.
 
     uv run python scripts/run_magicbrush.py [--limit N]   # results/exp2_{magicbrush,summary}.csv
+    uv run python scripts/run_magicbrush.py --split test --allow-test      # ..._test.csv, frozen
 
 `single_pass` is the MagicBrush InstructPix2Pix editor once on the whole photo; `agent` is
 agent.instruct with the target named by the router; `no_edit` returns the source (the floor that
@@ -21,7 +22,7 @@ from pydantic import ValidationError
 
 from agent import instruct, router, vlm
 from eval import instruction, stats
-from eval.magicbrush import dev_turns
+from eval.magicbrush import turns
 from tools.clip import clip_embed, dino_embed
 from tools.edit import EditRefused, magicbrush_edit
 
@@ -74,18 +75,22 @@ def score(turn: dict, result: np.ndarray) -> dict:
     }
 
 
-def write(rows: list[dict]) -> None:
+def write(rows: list[dict], tag: str) -> None:
     table = pd.DataFrame(rows)
-    table.to_csv(ROOT / "results" / "exp2_magicbrush.csv", index=False, float_format="%.5g")
+    table.to_csv(ROOT / "results" / f"exp2_magicbrush{tag}.csv", index=False, float_format="%.5g")
     by_system = {name: part.set_index("id") for name, part in table.groupby("system", sort=False)}
     summary = stats.compare(by_system, baseline="single_pass", metrics=METRICS)
-    summary.to_csv(ROOT / "results" / "exp2_summary.csv", index=False, float_format="%.5g")
+    summary.to_csv(ROOT / "results" / f"exp2_summary{tag}.csv", index=False, float_format="%.5g")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Experiment 2 on MagicBrush dev turns.")
     parser.add_argument("--limit", type=int, help="only the first N turns")
-    turns = dev_turns()[: parser.parse_args().limit]
+    parser.add_argument("--split", choices=("dev", "test"), default="dev")
+    parser.add_argument("--allow-test", action="store_true", help="really run the frozen test turns")
+    args = parser.parse_args()
+    chosen = turns(args.split, allow_test=args.allow_test)[: args.limit]
+    tag = "" if args.split == "dev" else f"_{args.split}"
     PICTURES.mkdir(parents=True, exist_ok=True)
     systems = {
         "no_edit": lambda source, text: (source.copy(), {"model_calls": 0, "note": ""}),
@@ -93,7 +98,7 @@ def main() -> None:
         "agent": agent,
     }
     rows: list[dict] = []
-    for number, turn in enumerate(turns, 1):
+    for number, turn in enumerate(chosen, 1):
         key = f"{turn['id']}-{turn['turn']}"
         for name, system in systems.items():
             calls, started = vlm.real_calls, time.perf_counter()
@@ -105,8 +110,8 @@ def main() -> None:
                 | {"model_calls": facts["model_calls"], "rounds": facts.get("rounds", "")}
                 | {"note": facts["note"]}
             )
-        write(rows)
-        print(f"{number}/{len(turns)} {key}", flush=True)
+        write(rows, tag)
+        print(f"{number}/{len(chosen)} {key}", flush=True)
     table = pd.DataFrame(rows)
     means = table.groupby("system", sort=False)[[*METRICS, "seconds", "model_calls"]].mean()
     print(means.round(4).to_string())
