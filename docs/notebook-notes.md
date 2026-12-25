@@ -238,7 +238,8 @@ marked. ΔE00 is colour difference: lower is better. No test-split number is use
 
 - No part of the loop measurably helps at K = 5: start alone 9.51, agent 9.57, without the judge 9.56,
   without the critic 10.12. Source: `results/ablation.csv`; show the ablation table.
-- With few references the loop does harm: agent minus its own start +0.94 at K = 1 (0.13 to 1.97),
-  +0.36 at K = 3 (0.08 to 0.69), +0.06 at K = 5. Source: `results/exp1_k_sweep.csv`; show `results/k_sweep.png`.
-  Several K values were tested on 20 images, so do not lean on one p value.
+- The loop helps at no K. It was worse on average at every K, but on 20 images with half or more
+  unchanged, no single K is conclusive after correcting for four tests (agent minus its own start
+  +0.94, +0.36, +0.06, +0.55 at K = 1, 3, 5, 10; median 0 at every K). Source: notebook section 10;
+  show `results/k_sweep.png`.
 - The critic scores the agent's result above the expert's own retouch on 48 of 50 dev images.

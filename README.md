@@ -279,12 +279,15 @@ bootstrap intervals; `p` is a paired Wilcoxon on ΔE00; "wins" is the share of i
 | agent without steering | 9.63 (8.24 to 11.02) | 20.48 | 0.127 | 85% | +0.05 (-0.04 to +0.19) | 0.50 | 3.65 | 2 |
 | words for reference numbers (no steering) | 9.76 (8.26 to 11.32) | 20.40 | 0.128 | 85% | +0.18 (-0.18 to +0.74) | 0.92 | 4.60 | 1 |
 
-Against B2 every other row has p < 0.001. What they say, on 20 images, where no difference from the
-full agent is significant:
+Against B2 every other row has p < 0.001. The rows "start alone", "numeric critic only" and "agent
+without steering" differ from the full agent on only 5 of 20 images (6 for "VLM critic only" and
+"words"), so "no measurable effect" means that too few images changed to tell, not that they are
+equal. Apart from B2, no difference from the full agent is significant in ΔE00; this holds for ΔE00
+only (on LPIPS, `region_match` start alone is worse, p = 0.012). What the rows say:
 
-- **No part of the loop has a measurable effect.** The start alone does as well as the whole agent,
-  and on these 20 images even no edit is only 0.10 behind.
-- **The judge adds nothing**: without it the result is the same with half the calls.
+- **No part of the loop has a measurable effect.** The start alone scores no worse on average than
+  the whole agent, and on these 20 images even no edit is only 0.10 behind.
+- **The judge shows no gain**: without it the mean is no worse, with about half the calls.
 - **Without the critic** the one planned edit changes 17 of 20 images and is worse on average
   (+0.55), though within noise.
 - **Region matching does not help** as a start, with or without the loop.
@@ -305,8 +308,8 @@ full agent is significant:
 | agent minus its start | +0.94 (0.13 to 1.97) | +0.36 (0.08 to 0.69) | +0.06 (-0.04 to 0.22) | +0.55 (-0.18 to 1.37) |
 
 - Agent and start beat B2 at every K (p < 0.001 on these 20).
-- **The loop does not help at any K, and with few references it does harm**: at K = 1 and K = 3 it
-  ends further from the expert than the edit it started from (p = 0.11 and 0.04).
+- **The loop helps at no K.** It was worse on average at every K, but on 20 images with half or more
+  unchanged, no single K is conclusive after correcting for four tests.
 - More references help B1 and, a little, the start. Beyond 5 little changes.
 - On all 50 dev ids: B1 19.78, 16.76, 16.16, 16.09 and the start 10.60, 10.25, 10.04, 10.05.
 
@@ -322,6 +325,10 @@ outside its mask; "judged done" is the VLM's mark of 4 or 5.
 
 - Against one editor pass the loop is closer to the target (L1 better on 93% of turns, p < 0.001) and
   leaks far less, because it edits only inside a mask.
+- The agent returned the photo unchanged on 9 of 30 turns (2 named no target, on 7 no attempt
+  passed), and these count in that 93%. On the 21 changed turns it still beats the single pass on 95%
+  (L1), but it is closer to the target than doing nothing on only 3 of those 21 (L2: 4, CLIP-I: 13,
+  DINO: 10).
 - **That is not the same as editing better.** Doing nothing has the lowest L1 and L2, CLIP inside the
   mask is no higher than for the single pass, and judged success is the same.
 - **The judge is not a measure here**: it calls 23% of *unchanged* photos done. It is also the model
