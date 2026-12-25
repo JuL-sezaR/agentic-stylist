@@ -209,6 +209,10 @@ GPU, which other jobs shared during the agent run; model calls are the VLM answe
 | B2, one VLM call | 16.88 (15.94 to 17.85) | 0.746 (0.711 to 0.780) | 14.59 (13.20 to 16.03) | 0.232 (0.206 to 0.258) | 4.62 | 1 |
 | **Agent** | 20.41 (19.32 to 21.50) | 0.846 (0.815 to 0.873) | 10.03 (8.86 to 11.24) | 0.124 (0.108 to 0.140) | 8.9 | 3.5 |
 
+Against B2 on the same images (ΔE00, paired): B0 -3.97 (-5.71 to -2.30), 74% of images better; B1
++1.57 (+0.67 to +2.53), 34%; agent -4.56 (-5.98 to -3.21), 82%; Wilcoxon p below 0.01 for all three
+(`results/dev_stats.csv` has every system and metric).
+
 The two fixed edits to hold the agent against. The second is the agent's own first step, so only what
 is left above it is the loop's work.
 
@@ -249,7 +253,49 @@ weak and one wrong, and the week 4 judge accepted all four). The result is there
 **Full resolution:** on 12 photos of about 10 megapixels the result keeps the original's fine detail
 (correlation 0.98, against 0.26 for enlarging the small result).
 
+## Week 5 results (dev)
+
+**Ablations**, first 20 dev ids, K = 5, one change each against the agent in use. Means with 95%
+bootstrap intervals; `p` is a paired Wilcoxon on ΔE00; "wins" is the share of images strictly better;
+"edited" counts images where the loop returned an edit beyond its start (`results/ablation.csv`).
+
+| Removed or changed | ΔE00 ↓ | PSNR ↑ | LPIPS ↓ | wins vs B2 | ΔE00 minus full agent | p vs full | calls | edited |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| no edit (B0) | 9.67 (7.99 to 11.52) | 20.21 | 0.129 | 80% | +0.10 (-0.82 to +1.09) | 0.93 | 0 | - |
+| single pass (B2) | 16.39 (14.36 to 18.55) | 15.63 | 0.252 | - | +6.82 (+4.67 to +9.16) | <0.001 | 1 | - |
+| **full agent** (no region tool offered) | 9.57 (8.23 to 10.96) | 20.50 | 0.126 | 85% | - | - | 3.25 | 5 |
+| start alone, no loop | 9.51 (8.12 to 10.95) | 20.55 | 0.127 | 85% | -0.06 (-0.22 to +0.04) | 0.50 | 0 | - |
+| single round, no critic | 10.12 (8.55 to 11.70) | 20.17 | 0.130 | 90% | +0.55 (-0.17 to +1.26) | 0.18 | 1 | 17 |
+| numeric critic only (no judge) | 9.56 (8.19 to 10.97) | 20.55 | 0.127 | 85% | -0.02 (-0.17 to +0.11) | 0.89 | 1.75 | 4 |
+| VLM critic only (no hard limits) | 9.71 (8.29 to 11.14) | 20.36 | 0.129 | 85% | +0.14 (-0.13 to +0.46) | 0.35 | 4.40 | 3 |
+| `region_match` start alone | 9.82 (8.34 to 11.32) | 20.31 | 0.145 | 90% | +0.25 (-0.49 to +1.00) | 0.60 | 0 | - |
+| agent starting from `region_match` | 10.12 (8.45 to 11.80) | 20.23 | 0.137 | 90% | +0.55 (-0.23 to +1.41) | 0.35 | 3.65 | 10 |
+| agent without steering | 9.63 (8.24 to 11.02) | 20.48 | 0.127 | 85% | +0.05 (-0.04 to +0.19) | 0.50 | 3.65 | 2 |
+| words for reference numbers (no steering) | 9.76 (8.26 to 11.32) | 20.40 | 0.128 | 85% | +0.18 (-0.18 to +0.74) | 0.92 | 4.60 | 1 |
+
+What they say, on 20 images, where no difference from the full agent is significant:
+
+- **No part of the loop has a measurable effect.** The start alone does as well as the whole agent,
+  and on these 20 images even no edit is only 0.10 behind.
+- **The judge adds nothing**: without it the result is the same with half the calls.
+- **The critic is what keeps the planner from doing harm**: without it the one planned edit changes 17
+  of 20 images and is worse on average (+0.55), though within noise.
+- **Region matching does not help** as a start, with or without the loop.
+- A described look instead of numbers is no different (+0.13 against the agent without steering,
+  -0.36 to +0.74).
+
+**Cost** on 5 dev images with an empty VLM cache (`results/cost.csv`; other jobs may have shared the
+GPU):
+
+| System | s/image | VLM calls | prompt tokens | output tokens | this process, peak GB | Ollama model GB |
+|---|---:|---:|---:|---:|---:|---:|
+| B0 | 0.02 | 0 | 0 | 0 | 0 | 0 |
+| B1 | 0.11 | 0 | 0 | 0 | 0.39 | 0 |
+| B2 | 5.2 | 1 | 1752 | 239 | 0.39 | 5.35 |
+| Agent | 12.5 | 3.2 | 5489 | 371 | 0.42 | 5.35 |
+
 Details are in [docs/decisions.md](docs/decisions.md); per-image numbers in `results/`
-(`dev_table.csv`, `dev_paired.csv`); week 3's failures in
+(`dev_table.csv`, `dev_paired.csv`, `dev_stats.csv`); the worst cases in
+[docs/error-analysis.md](docs/error-analysis.md); week 3's failures in
 [docs/failures-week3.md](docs/failures-week3.md), the thresholds in
 [docs/thresholds.md](docs/thresholds.md).
