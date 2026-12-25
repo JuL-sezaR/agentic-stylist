@@ -228,4 +228,5 @@ __marimo__/
 
 # Experiment outputs: images and per-image traces
 /results/*/outputs/
+/results/*-limit*/
 /traces/*/

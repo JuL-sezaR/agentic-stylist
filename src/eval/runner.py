@@ -42,6 +42,11 @@ def split_ids(splits: Mapping, name: str, allow_test: bool) -> list[str]:
     return splits[name]
 
 
+def run_name(config: Config, limit: int | None) -> str:
+    """The folder a run writes to: a limited run never overwrites the full results."""
+    return config.name if limit is None else f"{config.name}-limit{limit}"
+
+
 def load_image(folder: Path, image_id: str) -> np.ndarray:
     with Image.open(folder / f"{image_id}.png") as image:
         return np.array(image.convert("RGB"))  # writable: torch warns about views
@@ -126,14 +131,16 @@ def run_experiment(
     build_profile: Callable = build_style_profile,
     measure: Callable = score,
 ) -> pd.DataFrame:
-    """Run one system on a split and write metrics.csv, summary.csv, images and traces.
+    """Run one system on a split and write metrics.csv, summary.csv, images and traces
+    (to <name>-limit<N> when limited).
 
     The reference images are the expert's retouches of pool photos. A target's own retouch is read
     only after the system has answered, for scoring.
     """
     ids = split_ids(splits, config.split, allow_test)[:limit]
     system = system_for(config.system, cache_dir)
-    folder, trace_folder = out / config.name, traces / config.name
+    name = run_name(config, limit)
+    folder, trace_folder = out / name, traces / name
     for made in (folder / "outputs", trace_folder):
         made.mkdir(parents=True, exist_ok=True)
 
