@@ -46,6 +46,7 @@ def test_the_planner_sees_the_numbers_the_critique_the_history_and_the_knobs(cha
     chat.reply = json.dumps({"observed_difference": "dark", "action": {"tool": "no_change"}})
     verdict = {"valid": True, "style_match": 2, "naturalness": 4, "issues": ["too_dark"]}
     critique = {
+        "kept": False,
         "report": {"passes": {"new_clipped_pct": False}, "new_clipped_pct": 40.0},
         "judge": verdict | {"suggested_fix": "open the shadows"},
     }
@@ -57,6 +58,7 @@ def test_the_planner_sees_the_numbers_the_critique_the_history_and_the_knobs(cha
     assert knob_lines() in text and "round 1: hist_match" in text
     assert "too_dark" in text and "open the shadows" in text and "new_clipped_pct" in text
     assert "median lightness" in text and "wanted" in text
+    assert "IMAGE 1 does not include it" in text
     assert len(chat.bodies[0]["messages"][0]["images"]) == 4  # photo and three references
 
 

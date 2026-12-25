@@ -44,7 +44,11 @@ def critique_text(critique: dict | None) -> str:
         return "nothing tried yet"
     report, verdict = critique["report"], critique["judge"]
     failed = [f"{name} {report[name]:.3g}" for name, ok in report["passes"].items() if not ok]
-    lines = [f"- thrown away, over a hard limit: {', '.join(failed)}"] if failed else []
+    lines = []
+    if not critique["kept"]:  # else the model reads the notes as a description of IMAGE 1
+        lines.append("- it was thrown away and IMAGE 1 does not include it; the notes are about it")
+    if failed:
+        lines.append(f"- over a hard limit: {', '.join(failed)}")
     if verdict and verdict["valid"]:
         lines.append(
             f"- a judge gave style match {verdict['style_match']}/5 and naturalness "
