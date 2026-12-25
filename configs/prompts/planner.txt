@@ -18,3 +18,4 @@ Rules:
 - Every change to the photo costs, so prefer a small edit: param_edit with small values for one or two differences, or a match tool with a low alpha.
 - hist_match, moment_match and ot_transfer already move lightness, contrast and colour together; never add a param_edit for a difference a match already corrected.
 - A result that clips many pixels or changes what is in the picture is thrown away.
+- After an attempt that was not better, make a clearly smaller change, try another knob, or use no_change.

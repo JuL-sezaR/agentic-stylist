@@ -27,12 +27,17 @@ def describe(call: dict) -> str:
     return f"{call['tool']}({settings})"
 
 
-def outcome(report: dict, best_score: float) -> str:
+def outcome(report: dict, best: dict) -> str:
+    """The decision, with what the planner needs to choose better next time."""
     if not report["eligible"]:
         failed = ", ".join(name for name, ok in report["passes"].items() if not ok)
         return f"rejected, over a hard limit: {failed}"
-    change = f"score {report['score']:.3f} against {best_score:.3f}"
-    return f"kept, {change}" if report["score"] > best_score else f"not better, {change}"
+    verdict = "kept" if report["score"] > best["score"] else "not better"
+    return (
+        f"{verdict}: style gap {best['style_distance']:.2f} -> {report['style_distance']:.2f} "
+        f"(0 is matched), edit size {report['edit_size']:.1f}, "
+        f"score {report['score']:.3f} against {best['score']:.3f}"
+    )
 
 
 def run_loop(
@@ -72,7 +77,7 @@ def run_loop(
                 verdict = judge(result)
                 calls += 1
             entry |= {"report": report, "judge": verdict}
-            entry["decision"] = outcome(report, best_report["score"])
+            entry["decision"] = outcome(report, best_report)
             history.append(f"round {number}: {describe(step['action'])} -> {entry['decision']}")
             critique = {"report": report, "judge": verdict}
             if report["eligible"] and report["score"] > best_report["score"]:

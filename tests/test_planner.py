@@ -62,7 +62,13 @@ def test_the_planner_sees_the_numbers_the_critique_the_history_and_the_knobs(cha
 
 def test_the_judge_sees_original_result_and_references(chat, tmp_path):
     chat.reply = json.dumps(
-        {"style_match": 3, "naturalness": 4, "issues": ["too_cool"], "suggested_fix": "warmer"}
+        {
+            "comparison": "colder",
+            "issues": ["too_cool"],
+            "suggested_fix": "warmer",
+            "style_match": 3,
+            "naturalness": 4,
+        }
     )
 
     verdict = judge.judge(PHOTO, PHOTO // 2, REFS, cache_dir=tmp_path)
@@ -84,9 +90,9 @@ def test_bad_replies_are_reported_not_raised(bad, chat, tmp_path):
     [
         (None, True),
         ({"valid": False}, True),
-        ({"valid": True, "style_match": 4, "naturalness": 4}, True),
-        ({"valid": True, "style_match": 3, "naturalness": 5}, False),
-        ({"valid": True, "style_match": 5, "naturalness": 3}, False),
+        ({"valid": True, "style_match": 2, "naturalness": 3}, True),
+        ({"valid": True, "style_match": 1, "naturalness": 5}, False),
+        ({"valid": True, "style_match": 5, "naturalness": 2}, False),
     ],
 )
 def test_acceptance(verdict, accepted):
