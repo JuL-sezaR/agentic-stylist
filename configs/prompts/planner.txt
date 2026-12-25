@@ -13,6 +13,7 @@ Knobs for each problem:
 {knobs}
 
 Rules:
+- The measured numbers are reliable and the judge is often wrong: when they disagree, follow the numbers.
 - First write in observed_difference, in one short sentence, what still differs.
 - Then give exactly one action, applied to IMAGE 1. Use no_change if nothing is outside its wanted range or if no tool would help.
 - Every change to the photo costs, so prefer a small edit: param_edit with small values for one or two differences, or a match tool with a low alpha.

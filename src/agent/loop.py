@@ -79,8 +79,9 @@ def run_loop(
             entry |= {"report": report, "judge": verdict}
             entry["decision"] = outcome(report, best_report)
             history.append(f"round {number}: {describe(step['action'])} -> {entry['decision']}")
-            critique = {"report": report, "judge": verdict}
-            if report["eligible"] and report["score"] > best_report["score"]:
+            better = report["eligible"] and report["score"] > best_report["score"]
+            critique = {"report": report, "judge": verdict, "kept": better}
+            if better:
                 gain = report["score"] - best_report["score"]
                 best, best_report, best_round = result, report, number
                 accepted = report["matched"] and vlm_judge.accepts(verdict)
