@@ -65,7 +65,7 @@ FiveK for our 400 ids is about 24 GB downloaded and 2 GB converted.
 ## Commands
 
 ```powershell
-uv run python scripts/download_data.py fivek            # resumes; skips complete files
+uv run python scripts/download_data.py fivek            # re-run to resume, per file
 uv run python scripts/download_data.py fivek --verify   # compare sizes, download nothing
 uv run python scripts/download_data.py magicbrush       # pinned revision
 uv run python scripts/download_data.py unsplash --zip <unsplash-research-dataset-lite-latest.zip>
@@ -79,7 +79,9 @@ stops and names it.
 
 ## The one sRGB rendering of FiveK
 
-Every experiment uses these files. Changing anything here invalidates earlier numbers.
+Every experiment uses these files. Changing anything here invalidates earlier numbers, and after
+changing the rendering or the alignment you must delete `data/fivek/srgb` before running
+`prepare_fivek.py` again: finished ids are skipped, so old and new renderings would mix.
 
 **Input (DNG)**, rawpy 0.28.0 (LibRaw 0.22.2), 8-bit:
 

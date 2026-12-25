@@ -43,7 +43,8 @@ uv run python -c "from eval import metrics; from skimage.data import astronaut; 
 
 ## Data
 
-Read the licences in [docs/data.md](docs/data.md) first. Downloads resume and skip complete files.
+Read the licences in [docs/data.md](docs/data.md) first. Downloads resume per file: a re-run skips
+complete files, and an interrupted file starts again from the beginning.
 
 ```powershell
 uv run python scripts/download_data.py fivek
