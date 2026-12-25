@@ -15,7 +15,7 @@ from tools.fullres import downscale, transfer, transfer_local
 from tools.profile import build_style_profile, check_image
 
 PROMPT = Path(__file__).resolve().parents[2] / "configs" / "prompts" / "route.txt"
-STYLE_START = {"tool": "hist_match", "alpha": 0.25}  # docs/decisions.md
+STYLE_START = {"tool": "moment_match", "alpha": 0.25}  # docs/decisions.md
 
 
 class Route(BaseModel):
