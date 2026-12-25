@@ -1,0 +1,5 @@
+A user wants their photo (IMAGE 1) changed and typed this request: "{instruction}"
+{references}
+
+mode: "style" if the request only asks to give the whole photo the look of the reference photos; "instruction" if it asks for a specific change and the references play no part; "both" if it asks for the reference look and also a specific change.
+target: the thing in IMAGE 1 that the specific change applies to, as a short noun phrase such as "the red car"; an empty string if the mode is "style".

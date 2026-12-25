@@ -37,8 +37,10 @@ def clipseg_scores(image: np.ndarray, phrase: str) -> np.ndarray:
     return torch.sigmoid(logits).squeeze().cpu().numpy()
 
 
-def ground(image: np.ndarray, phrase: str, *, scorer: Callable = clipseg_scores) -> np.ndarray:
-    """HxW bool mask of `phrase`; all False if it is not found."""
+def ground(
+    image: np.ndarray, phrase: str, *, grow: float = GROW, scorer: Callable = clipseg_scores
+) -> np.ndarray:
+    """HxW bool mask of `phrase`, dilated by `grow` of the long side; all False if not found."""
     check_image(image)
     if not phrase.strip():
         raise ValueError("ground needs a phrase")
@@ -46,6 +48,6 @@ def ground(image: np.ndarray, phrase: str, *, scorer: Callable = clipseg_scores)
     scores = cv2.resize(np.float32(scorer(image, phrase)), (width, height))
     if scores.max() < MIN_SCORE:
         return np.zeros((height, width), bool)
-    side = 2 * round(GROW * max(height, width)) + 1
+    side = 2 * round(grow * max(height, width)) + 1
     grown = cv2.dilate((scores > CUT * scores.max()).astype(np.uint8), np.ones((side, side)))
     return grown.astype(bool)
