@@ -20,6 +20,28 @@ def leakage(original: np.ndarray, result: np.ndarray, mask: np.ndarray) -> float
     return float(change[~mask].mean())
 
 
+def _pixel_errors(target: np.ndarray, result: np.ndarray) -> np.ndarray:
+    if target.shape != result.shape:
+        raise ValueError("a pixel error needs two images of one size")
+    return (target.astype(np.float64) - result) / 255
+
+
+def l1(target: np.ndarray, result: np.ndarray) -> float:
+    """Mean absolute error of the pixels, scaled to 0 to 1; lower is better."""
+    return float(np.abs(_pixel_errors(target, result)).mean())
+
+
+def l2(target: np.ndarray, result: np.ndarray) -> float:
+    """Mean squared error of the pixels, scaled to 0 to 1; lower is better."""
+    return float((_pixel_errors(target, result) ** 2).mean())
+
+
+def similarity(target: np.ndarray, result: np.ndarray, embed: Callable) -> float:
+    """Cosine of the two images' embeddings; `embed` gives unit vectors (CLIP-I, DINO)."""
+    first, second = embed([target, result])
+    return float(first @ second)
+
+
 def text_score(
     image: np.ndarray,
     mask: np.ndarray,
