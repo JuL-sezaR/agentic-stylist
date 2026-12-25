@@ -139,3 +139,9 @@ def test_plan_spread_counts_how_much_the_settings_vary():
     assert plans == 2
     row = table.loc["hist_match.alpha"]
     assert (row.images, row.distinct, row["min"], row["max"]) == (3, 2, 0.5, 0.9)
+
+
+def test_plan_spread_of_no_valid_reply_is_empty_not_an_error():
+    plans, table = runner.plan_spread([{"valid": False, "error": "x"}])
+
+    assert plans == 0 and table.empty

@@ -95,7 +95,8 @@ def plan_spread(traces: Sequence[Mapping]) -> tuple[int, pd.DataFrame]:
                 "std": float(np.std(seen)),
             }
             for setting, seen in sorted(values.items())
-        ]
+        ],
+        columns=["setting", "images", "distinct", "min", "max", "std"],
     )
     return len({json.dumps(calls, sort_keys=True) for calls in plans}), table.set_index("setting")
 
