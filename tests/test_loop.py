@@ -59,6 +59,7 @@ def test_a_photo_that_already_matches_needs_no_model_call():
     value, trace, _ = run([], fake_critic({0: 0.0}, matched={0}))
 
     assert value == 0 and trace["stop_reason"] == "accepted" and trace["model_calls"] == 0
+    assert "nothing was tried" in trace["note"]
 
 
 def test_the_judge_can_lower_acceptance():
@@ -146,3 +147,38 @@ def test_an_unreadable_reply_changes_the_next_prompt():
     _, _, seen = run([{"valid": False, "error": "bad"}] * 2, fake_critic({0: -1.0}))
 
     assert "could not be read" in seen[1][1][0]  # else temperature 0 repeats the same reply
+
+
+def run_from(start, steps, critic):
+    plans = iter(steps)
+    result, trace = run_loop(
+        PHOTO,
+        start_image=np.full((4, 4, 3), start, np.uint8),
+        plan=lambda *args: next(plans),
+        critic=critic,
+        judge=lambda result: None,
+        apply=lambda current, call: current + np.uint8(call["level"]),
+    )
+    return int(result[0, 0, 0]), trace
+
+
+def test_an_eligible_starting_image_is_the_first_state_and_is_kept_unless_beaten():
+    value, trace = run_from(1, [step(1), step(2)], fake_critic({1: -0.5, 2: -0.9, 3: -0.7}))
+
+    assert value == 1 and trace["returned_round"] == 0 and trace["started_from"] == "start"
+    assert trace["start"]["score"] == -0.5
+
+
+def test_a_starting_image_over_a_limit_is_dropped_for_the_input():
+    value, trace = run_from(1, [], fake_critic({0: 0.0, 1: 0.5}, matched={0}, ineligible={1}))
+
+    assert value == 0 and trace["started_from"] == "input"
+
+
+def test_a_result_the_judge_finds_badly_damaged_never_becomes_best():
+    verdict = {"valid": True, "style_match": 5, "naturalness": 1, "issues": [], "suggested_fix": ""}
+
+    value, trace, _ = run([step(1)] * 4, fake_critic({0: -1.0, 1: -0.1, 2: -0.1}), verdict=verdict)
+
+    assert value == 0 and trace["returned_round"] == 0
+    assert trace["rounds"][0]["decision"].startswith("rejected, the judge")

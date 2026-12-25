@@ -190,29 +190,31 @@
 
 ## Tasks
 
-- [ ] **(B) `segment` and `region_match`**
+- [x] **(B) `segment` and `region_match`**
   - **What:** segment the photo and each reference into classes (sky, skin, foliage, water, buildings, other). `region_match` matches each class to the same class in the references and falls back to global matching if a class is missing or tiny. Cache the reference segmentations.
   - **Done when:** a before/after image shows different regions treated differently, and a missing-class test passes.
 
 - [ ] **(B) `ground` and `local_edit`**
+  - Built, but of four MagicBrush dev examples only one is right; the three-example goal is not met.
   - **What:** `ground` turns a phrase like "the umbrella" into a mask. `local_edit` runs an instruction editor only inside that mask. Start with the MagicBrush-tuned InstructPix2Pix checkpoint, which fits the laptop GPU.
   - **Why:** the mask guarantees the edit cannot leak into the rest of the picture.
   - **Done when:** "make the umbrella blue" works on three MagicBrush examples.
 
-- [ ] **(C) Instruction-mode diagnostics**
+- [x] **(C) Instruction-mode diagnostics**
   - **What:** add CLIP text-image score inside the mask, and mean change outside the mask (leakage). Use MagicBrush's own masks to check them.
   - **Done when:** leakage is near zero on edits that were masked and clearly high on a deliberately bad edit.
 
-- [ ] **(A) Routing and the "both" mode**
+- [x] **(A) Routing and the "both" mode**
   - **What:** the planner decides whether a request needs the style path, the instruction path, or both (style first, then edit). Add the instruction-mode issues to the vocabulary: leaked_edit, wrong_object.
   - **Done when:** all three modes run from one entry point.
 
-- [ ] **(B) Full-resolution transfer**
+- [x] **(B) Full-resolution transfer**
   - **What:** after the loop accepts a low-resolution result, fit the colour transform from low-res original to low-res result (a per-image 3D LUT, or a bilateral-grid transform if the edit varies across the image) and apply it to the full-resolution original. For newly generated content in local edits, upsample only the masked region.
   - **Why:** upscaling invents detail. This keeps every original texture.
   - **Done when:** the two checks pass: the downsampled output matches the accepted result within a small ΔE, and high-frequency detail outside the mask is preserved.
 
 - [ ] **(C) Gradio trace viewer**
+  - Built; not yet run by a teammate.
   - **What:** three panes: inputs, result (before/after slider plus histograms), and the trace (one card per round with tool, settings, scores, critique).
   - **Done when:** a teammate who did not build it can run it on their laptop and understand what the agent did.
 

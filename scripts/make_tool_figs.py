@@ -1,4 +1,5 @@
-"""Before / after figure for each colour tool, from skimage's sample images only.
+"""Before / after figure for each colour tool, from skimage's sample images only (region_match
+loads the segmentation model).
 
     uv run python scripts/make_tool_figs.py
 """
@@ -7,10 +8,12 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from skimage.data import astronaut, chelsea, coffee
+from skimage.data import astronaut, chelsea, coffee, rocket
 
 from tools.color import hist_match, moment_match, ot_transfer, param_edit
 from tools.profile import build_style_profile
+from tools.region import region_match, with_regions
+from tools.segment import CLASSES, segment
 
 FIGS = Path(__file__).resolve().parents[1] / "docs" / "figs"
 HEIGHT = 320
@@ -35,6 +38,31 @@ def save_row(path: Path, panels: list[Image.Image]) -> None:
     print(f"wrote {path}")
 
 
+COLOURS = np.array(  # one per class, in CLASSES order
+    [(90, 160, 255), (255, 180, 150), (60, 160, 60), (0, 90, 200), (170, 120, 80), (128, 128, 128)],
+    np.uint8,
+)
+
+
+def region_figure() -> None:
+    """The reference is the same scene with its sky and the rest graded differently, so one global
+    match has to average the two and region_match does not."""
+    photo = rocket()
+    labels = segment(photo)
+    sky = (labels == CLASSES.index("sky"))[..., None]
+    pink = param_edit(photo, temperature=1.0, tint=1.0, exposure=1.2, saturation=0.4)
+    reference = np.where(sky, pink, param_edit(photo, exposure=-0.3, temperature=-0.4))
+    look = build_style_profile([reference], embed=lambda images: np.ones((len(images), 1)))
+    panels = [
+        panel(photo, "before"),
+        panel(COLOURS[labels], "classes: sky blue, buildings brown"),
+        panel(reference, "reference (graded per region)"),
+        panel(hist_match(photo, look), "hist_match, one global match"),
+        panel(region_match(photo, with_regions(look, [reference])), "region_match"),
+    ]
+    save_row(FIGS / "region_match.png", panels)
+
+
 def main() -> None:
     photo, reference = astronaut(), coffee()
     look = build_style_profile([reference], embed=lambda images: np.ones((len(images), 1)))
@@ -49,6 +77,7 @@ def main() -> None:
     sliders = ", ".join(f"{name} {value:+}" for name, value in SLIDERS.items())
     after = param_edit(chelsea(), **SLIDERS)
     save_row(FIGS / "param_edit.png", [panel(chelsea(), "before"), panel(after, sliders)])
+    region_figure()
 
 
 if __name__ == "__main__":

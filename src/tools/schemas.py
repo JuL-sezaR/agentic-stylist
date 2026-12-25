@@ -32,10 +32,25 @@ class MomentMatch(_Call):
     alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
 
 
+class ToneMatch(_Call):
+    """Match only the lightness percentiles to the references': tone moves, colours stay."""
+
+    tool: Literal["tone_match"]
+    alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
+
+
 class OtTransfer(_Call):
     """Sliced optimal transport of the photo's colours to the references': matches them jointly."""
 
     tool: Literal["ot_transfer"]
+    alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
+
+
+class RegionMatch(_Call):
+    """Match each region (sky, skin, foliage, water, buildings, other) to the same region in the
+    references."""
+
+    tool: Literal["region_match"]
     alpha: float = Field(ge=0, le=1, description="strength: 0 none, 1 full match")
 
 

@@ -5,17 +5,29 @@ import cv2
 import numpy as np
 
 from tools.profile import BINS, LAB_RANGES, StyleProfile, check_image, to_lab
-from tools.schemas import HistMatch, MomentMatch, OtTransfer, ParamEdit
+from tools.schemas import HistMatch, MomentMatch, OtTransfer, ParamEdit, ToneMatch
 
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 OT_ROUNDS = 10
 QUANTILES = np.linspace(0, 1, 256)
 FLAT = 0.1  # a channel with less spread than this is one value plus rounding noise
+TONE_POINTS = (0.05, 0.25, 0.5, 0.75, 0.95)  # lightness percentiles that tone_match moves
 
 
 def _from_lab(lab: np.ndarray) -> np.ndarray:
     rgb = cv2.cvtColor(lab.astype(np.float32), cv2.COLOR_Lab2RGB)
     return np.rint(np.clip(rgb, 0, 1) * 255).astype(np.uint8)
+
+
+def rank_map(channel: np.ndarray, hist: np.ndarray, limits: tuple) -> tuple:
+    """(distinct values, their index in `channel`, where each goes so the histogram becomes `hist`)."""
+    values, index, counts = np.unique(channel, return_inverse=True, return_counts=True)
+    quantiles = (np.cumsum(counts) - counts / 2) / counts.sum()  # mid-rank of equal values
+    cdf = np.concatenate([[0], np.cumsum(hist)])
+    mapped = np.interp(quantiles, cdf, np.linspace(*limits, BINS + 1))
+    if channel.std() < FLAT:  # ranking its noise would paint blotches
+        mapped = np.full_like(mapped, hist @ np.linspace(*limits, 2 * BINS + 1)[1::2])
+    return values, index, mapped
 
 
 def hist_match(image: np.ndarray, profile: StyleProfile, alpha: float = 1.0) -> np.ndarray:
@@ -27,15 +39,12 @@ def hist_match(image: np.ndarray, profile: StyleProfile, alpha: float = 1.0) -> 
     source = to_lab(image)
     matched = np.empty_like(source)
     flat = source.std(axis=(0, 1)) < FLAT
-    for channel, (low, high) in enumerate(LAB_RANGES):
-        if flat[channel]:  # ranking its noise would paint blotches
+    for channel, limits in enumerate(LAB_RANGES):
+        if flat[channel]:  # the exact reference mean, not the mean of its binned histogram
             matched[..., channel] = profile.mean[channel]
             continue
-        _, index, counts = np.unique(source[..., channel], return_inverse=True, return_counts=True)
-        quantiles = (np.cumsum(counts) - counts / 2) / counts.sum()  # mid-rank of equal values
-        cdf = np.concatenate([[0], np.cumsum(profile.hist[channel])])
-        values = np.interp(quantiles, cdf, np.linspace(low, high, BINS + 1))
-        matched[..., channel] = values[index].reshape(source.shape[:2])
+        _, index, mapped = rank_map(source[..., channel], profile.hist[channel], limits)
+        matched[..., channel] = mapped[index].reshape(source.shape[:2])
     return _from_lab(source + alpha * (matched - source))
 
 
@@ -79,6 +88,26 @@ def ot_transfer(
             along[:, d] = np.interp(np.interp(along[:, d], values, ranks), QUANTILES, wanted)
         moved = along @ axes.T
     return _from_lab(source + alpha * (moved.reshape(source.shape) - source))
+
+
+def tone_match(image: np.ndarray, profile: StyleProfile, alpha: float = 1.0) -> np.ndarray:
+    """Move the photo's lightness percentiles to the pooled references'; a and b are kept."""
+    ToneMatch(tool="tone_match", alpha=alpha)
+    check_image(image)
+    if alpha == 0:
+        return image.copy()
+    source = to_lab(image)
+    lightness = source[..., 0]
+    low, high = LAB_RANGES[0]
+    cdf = np.concatenate([[0], np.cumsum(profile.hist[0])])
+    wanted = np.interp(TONE_POINTS, cdf, np.linspace(low, high, BINS + 1))
+    have = np.quantile(lightness, TONE_POINTS)
+    # a monotone curve through (have, wanted), black and white fixed; equal points are merged
+    knots, inverse = np.unique(np.concatenate([[low], have, [high]]), return_inverse=True)
+    values = np.bincount(inverse, np.concatenate([[low], wanted, [high]])) / np.bincount(inverse)
+    matched = source.copy()
+    matched[..., 0] = lightness + alpha * (np.interp(lightness, knots, values) - lightness)
+    return _from_lab(matched)
 
 
 def _linear(encoded: np.ndarray) -> np.ndarray:

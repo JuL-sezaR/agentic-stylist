@@ -1,8 +1,10 @@
 """The numeric critic: may a result be returned, and how good is it?
 
 The references are other scenes, so only statistics that depend little on content are compared,
-anything inside the references' own leave-one-out spread counts as matched, and every change to the
-photo costs. Hard limits decide eligibility (docs/thresholds.md); the score only ranks results that
+anything inside the references' own leave-one-out spread counts as matched, and every change costs.
+Without a `start` the cost is per Lab unit of change from the input (week 3; it never repays a colour
+correction). With one, it is what the edit moved the same statistics by, measured from the start, so
+every correction can repay its own cost. Hard limits decide eligibility (docs/thresholds.md); the score only ranks results that
 passed them.
 """
 
@@ -30,6 +32,7 @@ AT_LEAST = {"edge_ssim_input": 0.773, "tone_order": 0.98}
 TOLERANCE_SCALE = 1.0  # of the references' own spread
 EDIT_WEIGHT = 0.5
 EDIT_SCALE = 10.0  # mean Lab change that counts as 1
+RESIDUE_WEIGHT = 0.02  # with a start: change that no statistic sees still costs a little
 MATCHED = 0.05  # style distance at which nothing is left to gain
 SAMPLE = 4096
 
@@ -126,14 +129,31 @@ def combined(distance: float, size: float, edit_weight: float = EDIT_WEIGHT) -> 
     return -distance - edit_weight * size / EDIT_SCALE
 
 
+def movement(stats: dict, start: dict) -> float:
+    """How far an edit moved the statistics, in the units of style_distance."""
+    total = sum(w * abs(stats[name] - start[name]) / scale for name, (scale, w) in STYLE.items())
+    return total / sum(weight for _, weight in STYLE.values())
+
+
 def report(
-    original: np.ndarray, result: np.ndarray, look: Look, *, perceptual: Callable = metrics.lpips
+    original: np.ndarray,
+    result: np.ndarray,
+    look: Look,
+    *,
+    perceptual: Callable = metrics.lpips,
+    start: np.ndarray | None = None,
 ) -> dict:
-    """JSON-ready report on one (original, result, references) triple."""
+    """JSON-ready report on one (original, result, references) triple. Hard limits compare the
+    result with the original; with a `start` the edit cost is measured from there."""
     numbers = measure(original, result, perceptual=perceptual)
     stats = look_stats(result)
     distance = style_distance(stats, look)
     passes = limits_passed(numbers)
+    if start is None:
+        score = combined(distance, numbers["edit_size"])
+    else:
+        unseen = RESIDUE_WEIGHT * edit_size(start, result) / EDIT_SCALE
+        score = -distance - EDIT_WEIGHT * movement(stats, look_stats(start)) - unseen
     return {
         "style_score": 1 / (1 + distance),
         "style_distance": distance,
@@ -143,5 +163,5 @@ def report(
         "stats": stats,
         "passes": passes,
         "eligible": all(passes.values()),
-        "score": combined(distance, numbers["edit_size"]),
+        "score": score,
     }

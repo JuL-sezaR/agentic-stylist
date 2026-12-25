@@ -148,3 +148,68 @@ copying them fully does harm. At low strength it does not: `hist_match` at alpha
 - **`grid` control:** the best eligible of 24 fixed tool calls and no edit, ranked by the same score,
   no VLM. **`b1_low`:** `hist_match` at alpha 0.25, which is also the best alpha on ids 1 to 25.
 - **The agent never sees** the references' unedited originals or any retouch of the photo it edits.
+
+## Week 4: what the style path does now
+
+**The week 3 score could not accept a colour correction.** It charged 0.050 per Lab unit of change,
+while fixing chroma earns at most 0.023 per unit and warmth 0.011 (found by the week 3 review). This,
+not caution, is why 47 of 50 results came back unchanged. Now the loop **starts from `moment_match`
+at alpha 0.25** and the cost is what an edit moves **the critic's own statistics** by, measured from
+that start (`EDIT_WEIGHT` 0.5), plus 0.02 per 10 Lab units for change that no statistic sees. So a
+correction towards the target can always repay its cost, and a change that goes nowhere cannot. The
+input is used instead only if the start fails a hard limit. Without a `start` the old score still
+applies, so week 3's agent and grid rows can be repeated.
+
+- **Which start.** As fixed edits on dev ids 1 to 25, ΔE00 minus no edit: `hist_match` 0.25 -0.363,
+  `moment_match` 0.25 -0.358, `tone_match` 0.25 -0.338. `hist_match` turns smooth skies into visible
+  noise (seen on a MagicBrush photo; no dev number shows it), so `moment_match` is used. Ids 26 to 50
+  gave -0.80, -0.80 and -0.94, but those numbers were known when the start was chosen, so they are
+  **not a clean held-out confirmation**.
+- **The gain of the start is a fixed edit, not the agent.** `start_only` and "B1 at 0.25" are kept
+  next to the agent; it earns credit only for what it adds to them.
+- **Judge veto.** A result the judge rates naturalness 1 is never kept.
+
+**What was tried to make the global agent earn its place** (the review fix above came after a to d):
+
+- **a. `tone_match`** (lightness percentiles only, colour kept): a good fixed edit, above. Kept as a
+  tool; not the start.
+- **b. Slider directions from the numbers** (`steer: true`, at most two sliders): **kept**, and now the
+  default. ΔE00 on ids 1 to 25 goes from 10.39 to 10.30 and on ids 26 to 50 from 9.82 to 9.77, with
+  3.5 model calls per image instead of 3.9. Both gains are within noise (all 50: -0.07, -0.33 to
+  +0.13), and even so the loop only equals its start (-0.01, -0.08 to +0.07).
+- **c. Fixed candidates next to the plan, critic chooses:** dropped. With the week 3 score the critic
+  picked worse than always taking the low-strength match (held out 10.03 against 9.67 for
+  `tone_match` 0.25), because its style term has no signal among different edits.
+- **d. A style term from the statistics that correlate with the expert:** dropped. On ids 1 to 25 no
+  statistic has a mean per-image Spearman above +0.013 (dark -0.22 to -0.17, warmth -0.12 to -0.06),
+  so there is nothing to build it from.
+
+## Week 4: regions, instructions, full resolution
+
+- **Regions** (`tools/segment.py`, `region_match`): SegFormer's ADE20K names grouped into six
+  classes; skin is "person" and skin coloured. Masks are feathered with a guided filter, because a
+  plain blur drew halos. A class under 2% of the photo or of the references takes the global match.
+  `region_match` is a registered tool that the planner does not offer: it shifts colours inside one
+  region strongly (cyan snow on one dev photo), and its edit cannot be repeated by a 3D LUT.
+- **Local edits** (`tools/edit.py`): the editor's output is pasted only inside the mask, so pixels
+  outside are byte-identical. CLIPSeg grounds the phrase. The pipeline keeps its safety checker,
+  which refused 1 of the 50 dev turns.
+- **The instruction judge sees the enlarged masked part**, not the whole photo: on whole photos it
+  said a ball had turned blue when only a speck beside it had. It still accepts weak edits (below).
+- **Three dev examples and one more, through the loop:** shirt to blue works (a little red is left);
+  plate to blue is partial (the tray under it turned blue too, the mask covered both); a hat on a cow
+  is weak (a flat pale shape: the mask leaves no room above the head, and with MagicBrush's own mask
+  the same editor draws a good hat); green ball to blue fails (a blue blob on the ball). The judge
+  rejected the first two ball attempts and accepted the third, and rated the other three 5/5.
+- **Instruction numbers** (`results/instruction/`, 49 dev turns, MagicBrush's masks): mean Lab change
+  outside the mask is 0.0 for masked edits, 1.3 for MagicBrush's target images, 7.5 for the same
+  editor without a mask and 16.5 for a deliberately bad edit. CLIP inside the mask barely separates:
+  0.243 untouched, 0.258 edited, 0.241 bad; it rose on 34 of 49 masked edits.
+- **Routing:** the model is asked for the mode only when references and an instruction are both
+  given; with an instruction alone it only names the target. "both" runs style, then the edit.
+- **Full resolution** (`tools/fullres.py`, `results/fullres/`): the loops work at 512 px. A global edit
+  is a 17-node 3D LUT fitted from the small photo to the small result; a local edit upsamples only
+  its region. On 12 dev photos of about 10 megapixels the downsampled global result is ΔE00 0.67
+  from the accepted one (the unedited photo already differs by 0.23, two renderings of one file) and
+  the fine detail correlates 0.98 with the original's, against 0.26 for enlarging the small result.
+  Outside a local edit the detail is untouched (1.000).
