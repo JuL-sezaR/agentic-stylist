@@ -1,0 +1,93 @@
+"""The dev-set tables: every system on the tuning half, the held-out half and all 50.
+
+    uv run python scripts/report_dev.py      # after run_experiment.py for every config
+
+Writes results/dev_table.csv (means) and results/dev_paired.csv (per-image dE00 differences with a
+95% bootstrap interval), and prints what the agent's traces did.
+"""
+
+import json
+from collections import Counter
+from pathlib import Path
+
+import pandas as pd
+
+from eval import runner
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "results"
+SYSTEMS = ("b0", "b1", "b1_low", "b2", "agent", "grid")
+TUNING = 25  # first dev ids, on which the critic was tuned
+COLUMNS = ["psnr", "ssim", "delta_e00", "lpips", "seconds", "model_calls"]
+
+
+def load(dev: list[str]) -> dict[str, pd.DataFrame]:
+    tables = {}
+    for name in SYSTEMS:
+        table = pd.read_csv(RESULTS / name / "metrics.csv").set_index("id")
+        if sorted(table.index) != sorted(dev):
+            raise SystemExit(f"results/{name}/metrics.csv does not cover the dev set: rerun it")
+        tables[name] = table.loc[dev]
+    return tables
+
+
+def tables(metrics: dict[str, pd.DataFrame], dev: list[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    halves = {"tuning": dev[:TUNING], "held_out": dev[TUNING:], "all": dev}
+    means, paired = [], []
+    for half, ids in halves.items():
+        for name, table in metrics.items():
+            means.append({"half": half, "system": name} | table.loc[ids, COLUMNS].mean().to_dict())
+        for name, other in (("agent", "b0"), ("agent", "b2"), ("agent", "b1_low"),
+                            ("agent", "grid"), ("grid", "b0"), ("b1_low", "b0")):  # fmt: skip
+            difference = metrics[name].delta_e00[ids] - metrics[other].delta_e00[ids]
+            row = runner.summarize(difference.rename("delta_e00").reset_index()).loc["delta_e00"]
+            paired.append(
+                {"half": half, "system": name, "against": other}
+                | {"delta_e00_difference": row["mean"], "ci_low": row.ci_low}
+                | {"ci_high": row.ci_high, "better": int((difference < 0).sum())}
+                | {"worse": int((difference > 0).sum()), "images": len(ids)}
+            )
+    return pd.DataFrame(means), pd.DataFrame(paired)
+
+
+def trace_facts(dev: list[str], metrics: dict[str, pd.DataFrame]) -> None:
+    stops, calls, issues, scores = Counter(), Counter(), Counter(), Counter()
+    returned_edit, made_worse, over_limit, verdicts, valid_verdicts = [], [], 0, 0, 0
+    for image_id in dev:
+        trace = json.loads((ROOT / "traces" / "agent" / f"{image_id}.json").read_text("utf-8"))
+        stops[trace["stop_reason"]] += 1
+        if trace["returned_round"]:
+            returned_edit.append(image_id)
+            if metrics["agent"].delta_e00[image_id] > metrics["b0"].delta_e00[image_id]:
+                made_worse.append(image_id)
+        for entry in trace["rounds"]:
+            calls[entry["action"]["tool"] if "action" in entry else "invalid reply"] += 1
+            over_limit += "report" in entry and not entry["report"]["eligible"]
+            verdict = entry.get("judge")
+            if verdict:
+                verdicts += 1
+                if verdict["valid"]:
+                    valid_verdicts += 1
+                    issues.update(verdict["issues"])
+                    scores[verdict["style_match"], verdict["naturalness"]] += 1
+    print(f"\nstops: {dict(stops)}")
+    print(f"planned calls: {dict(calls)}; over a hard limit: {over_limit}")
+    print(f"returned an edit: {len(returned_edit)}, of which worse than the input: {len(made_worse)}")
+    print(f"judge replies valid: {valid_verdicts}/{verdicts}")
+    print(f"(style_match, naturalness): {dict(sorted(scores.items()))}")
+    print(f"issues named: {dict(issues.most_common())}")
+
+
+def main() -> None:
+    dev = json.loads((ROOT / "splits" / "fivek.json").read_text("utf-8"))["dev"]
+    metrics = load(dev)
+    means, paired = tables(metrics, dev)
+    means.to_csv(RESULTS / "dev_table.csv", index=False, float_format="%.4f")
+    paired.to_csv(RESULTS / "dev_paired.csv", index=False, float_format="%.4f")
+    print(means.round(3).to_string(index=False))
+    print(paired.round(2).to_string(index=False))
+    trace_facts(dev, metrics)
+
+
+if __name__ == "__main__":
+    main()
