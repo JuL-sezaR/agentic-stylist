@@ -35,7 +35,7 @@ uv run python scripts/check_gpu.py
 uv run pytest
 ```
 
-One LPIPS test is skipped until the AlexNet weights (233 MiB) are cached; this downloads them:
+Two LPIPS tests are skipped until the AlexNet weights (233 MiB) are cached; this downloads them:
 
 ```powershell
 uv run python -c "from eval import metrics; from skimage.data import astronaut; metrics.lpips(astronaut(), astronaut())"
