@@ -128,7 +128,8 @@ Dependencies are pinned in `uv.lock`. Add one with `uv add <name>` and commit bo
 
 **Dev set** (50 FiveK images, not the frozen test set), K = 5 references, scored against expert C at
 512 px long edge. Means, with 95% bootstrap intervals. s/image is measured on an RTX 5080 Laptop
-GPU with the models already loaded; model calls are the VLM answers a system needs.
+GPU with the models already loaded; model calls are the VLM answers a system needs (of the agent's
+187, 8 came from the cache).
 
 | System | PSNR (dB) ↑ | SSIM ↑ | ΔE00 ↓ | LPIPS ↓ | s/image | Model calls/image |
 |---|---:|---:|---:|---:|---:|---:|
@@ -145,7 +146,9 @@ agent's numeric critic.
 |---|---:|---:|---:|---:|---:|---:|
 | Grid + numeric critic | 19.74 (18.63 to 20.88) | 0.834 (0.802 to 0.863) | 10.55 (9.18 to 11.93) | 0.131 (0.115 to 0.147) | 3.0 | 0 |
 
-The critic's two settings were tuned on dev ids 1 to 25; ids 26 to 50 are held out (ΔE00):
+The critic's two score settings were tuned on dev ids 1 to 25 and ids 26 to 50 are held out from
+them (ΔE00). The held-out half is not untouched: the week 2 content and clipping limits were read off
+all 50, though none of the agent's 92 edits hit one.
 
 | Images | B0 | B1 | B1 at 0.25 | B2 | Agent | Grid |
 |---|---:|---:|---:|---:|---:|---:|
@@ -161,11 +164,15 @@ The critic's two settings were tuned on dev ids 1 to 25; ids 26 to 50 are held o
   0.97, includes zero). Alpha 0.25 was the best alpha on ids 1 to 25.
 - The grid control is level with the agent (agent 0.13 lower, -0.36 to 0.67), with no VLM and a fifth
   of the time.
-- Full-strength matching is what fails, not the references as such. But they are five other scenes,
-  and their statistics barely say which way to edit: the critic's style term does not correlate with
-  closeness to the expert (-0.08); only its penalty on edit size does.
+- Matching fails badly at full strength; at low strength it is slightly ahead of no edit, not
+  conclusively. The references are five other scenes, and their statistics barely say which way to
+  edit: the critic's style term does not correlate with closeness to the expert (-0.08); only its
+  penalty on edit size does.
 - The tools are not the limit. Picking the best of the same 24 edits *with the expert's image* (an
   oracle, never available to a system) would score ΔE00 7.05.
+- **For the team:** with reference photos alone we did not clearly beat no edit. Learning the expert's
+  change from the references' before and after pairs may be what it takes. Today's setting rule
+  forbids that, and we have not tested it.
 
 Per-image numbers are in `results/` (`dev_table.csv`, `dev_paired.csv`, `critic/`), the failures in
 [docs/failures-week3.md](docs/failures-week3.md), the thresholds in
