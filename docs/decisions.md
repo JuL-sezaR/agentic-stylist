@@ -155,9 +155,11 @@ copying them fully does harm. At low strength it does not: `hist_match` at alpha
 while fixing chroma earns at most 0.023 per unit and warmth 0.011 (found by the week 3 review). This,
 not caution, is why 47 of 50 results came back unchanged. Now the loop **starts from `moment_match`
 at alpha 0.25** and the cost is what an edit moves **the critic's own statistics** by, measured from
-that start (`EDIT_WEIGHT` 0.5), plus 0.02 per 10 Lab units for change that no statistic sees. So a
-correction towards the target can always repay its cost, and a change that goes nowhere cannot. The
-input is used instead only if the start fails a hard limit. Without a `start` the old score still
+that start (`EDIT_WEIGHT` 0.5), plus 0.02 per 10 Lab units for change that no statistic sees. A
+change that goes nowhere cannot repay its cost, and a correction that moves only one statistic towards
+the target always does. A slider usually moves several statistics and pays for all of them, so an edit
+can close the style gap and still be rejected (week 4 review: 56 of 76 eligible edits that closed it
+were). The input is used instead only if the start fails a hard limit. Without a `start` the old score still
 applies, so week 3's agent and grid rows can be repeated.
 
 - **Which start.** As fixed edits on dev ids 1 to 25, ΔE00 minus no edit: `hist_match` 0.25 -0.363,
@@ -195,12 +197,18 @@ applies, so week 3's agent and grid rows can be repeated.
   outside are byte-identical. CLIPSeg grounds the phrase. The pipeline keeps its safety checker,
   which refused 1 of the 50 dev turns.
 - **The instruction judge sees the enlarged masked part**, not the whole photo: on whole photos it
-  said a ball had turned blue when only a speck beside it had. It still accepts weak edits (below).
+  said a ball had turned blue when only a speck beside it had. It still passed weak edits (below).
 - **Three dev examples and one more, through the loop:** shirt to blue works (a little red is left);
   plate to blue is partial (the tray under it turned blue too, the mask covered both); a hat on a cow
   is weak (a flat pale shape: the mask leaves no room above the head, and with MagicBrush's own mask
-  the same editor draws a good hat); green ball to blue fails (a blue blob on the ball). The judge
-  rejected the first two ball attempts and accepted the third, and rated the other three 5/5.
+  the same editor draws a good hat); green ball to blue fails (a blue blob on the ball). The week 4
+  judge rejected the first two ball attempts and accepted the third, and rated the other three 5/5.
+- **The loop does not verify instruction edits.** The judge cannot tell a good edit from a bad one.
+  After the week 4 review (5 of 5 real results "accepted, 5/5", 1 of them right) it also asks for
+  visible defects and naturalness, the loop stops early only when both marks are at least 4 and
+  nothing is named wrong, and whatever comes back is labelled "best attempt, please check", never
+  "accepted". This stops the false claim, not the bad edit: the reviewer's one such question gave 3/5
+  to all five results, the good one included. A person has to look at every instruction edit.
 - **Instruction numbers** (`results/instruction/`, 49 dev turns, MagicBrush's masks): mean Lab change
   outside the mask is 0.0 for masked edits, 1.3 for MagicBrush's target images, 7.5 for the same
   editor without a mask and 16.5 for a deliberately bad edit. CLIP inside the mask barely separates:

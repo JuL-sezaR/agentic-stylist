@@ -74,7 +74,8 @@ uv run python scripts/stylist.py --photo photo.jpg --ref ref1.jpg ref2.jpg
 uv run python scripts/stylist.py --photo photo.jpg --instruction "make the plate blue"
 ```
 
-Give both for "the reference look, then the edit". The result keeps the photo's full resolution and
+An instruction edit is a best attempt that nothing has verified: check it by eye. Give both for "the
+reference look, then the edit". The result keeps the photo's full resolution and
 is saved under `traces/runs/`. The first instruction edit loads the editor (about 5 GB on disk).
 Look at saved runs, without Ollama:
 
@@ -190,8 +191,10 @@ Kept from week 3, with the old score: its agent (ΔE00 10.42) and a control with
 - **For the team:** learning the expert's change from the references' before and after pairs may be
   what it takes. Today's setting rule forbids that, and we have not tested it.
 
-**Instruction edits** work only sometimes: of four MagicBrush dev examples one was right, one partial,
-one weak and one wrong, and the judge accepted all four. Pixels outside the mask are byte-identical.
+**Instruction edits** work only sometimes, and **the loop does not verify them**: the VLM judge cannot
+tell a good edit from a broken one (of four MagicBrush dev examples one was right, one partial, one
+weak and one wrong, and the week 4 judge accepted all four). The result is therefore always labelled
+"best attempt, please check": look at it before using it. Pixels outside the mask are byte-identical.
 **Full resolution:** on 12 photos of about 10 megapixels the result keeps the original's fine detail
 (correlation 0.98, against 0.26 for enlarging the small result).
 
