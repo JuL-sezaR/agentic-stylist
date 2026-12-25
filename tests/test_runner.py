@@ -163,3 +163,14 @@ def test_the_low_strength_control_edits_less_than_b1(folders):
     full = run(folders, system="b1", limit=1).error[0]
 
     assert low != full
+
+
+def test_a_limited_run_does_not_overwrite_the_full_results(folders):
+    run(folders)
+
+    run(folders, limit=2)
+
+    full = pd.read_csv(folders["out"] / "x_b0" / "metrics.csv")
+    short = pd.read_csv(folders["out"] / "x_b0-limit2" / "metrics.csv")
+    assert len(full) == 3 and len(short) == 2
+    assert len(list((folders["traces"] / "x_b0-limit2").iterdir())) == 2
