@@ -116,4 +116,18 @@ Dependencies are pinned in `uv.lock`. Add one with `uv add <name>` and commit bo
 
 ## Results
 
-None yet. The baseline table arrives in week 2.
+**Dev set** (50 FiveK images, not the frozen test set), K = 5 references, scored against expert C at
+512 px long edge. Means, with 95% bootstrap intervals. s/image is measured on an RTX 5080 Laptop
+GPU with the models already loaded and no cached VLM answers.
+
+| System | PSNR (dB) ↑ | SSIM ↑ | ΔE00 ↓ | LPIPS ↓ | s/image | Model calls/image |
+|---|---:|---:|---:|---:|---:|---:|
+| B0, no edit | 19.53 (18.45 to 20.63) | 0.831 (0.800 to 0.860) | 10.62 (9.28 to 12.00) | 0.132 (0.116 to 0.147) | 0.00 | 0 |
+| B1, histogram match | 15.96 (14.98 to 16.94) | 0.675 (0.638 to 0.711) | 16.16 (14.69 to 17.70) | 0.295 (0.263 to 0.326) | 0.09 | 0 |
+| B2, one VLM call | 16.88 (15.94 to 17.85) | 0.746 (0.711 to 0.780) | 14.59 (13.20 to 16.03) | 0.232 (0.206 to 0.258) | 4.62 | 1 |
+
+**Both baselines are worse than no edit.** The references are five other photos of other scenes, so
+matching their colours also moves colours that belong to the content. B2 has a lower ΔE00 than B1 on
+33 of 50 images, and lower than B0 on only 13. B2 gave valid tool calls on 50 of 50 images (49
+different plans). Per image numbers are in `results/`; diagnostics in `notebooks/diagnostics.ipynb`
+and `docs/thresholds.md`.
