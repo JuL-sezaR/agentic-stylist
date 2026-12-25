@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from skimage.data import astronaut, coffee
+from skimage.data import astronaut, camera, coffee
 
 from tools.color import hist_match, moment_match, ot_transfer, param_edit
 from tools.profile import build_style_profile, to_lab
@@ -133,3 +133,22 @@ def test_alpha_outside_0_to_1_is_refused(alpha, look):
 def test_ot_transfer_is_seeded(photo, look):
     assert np.array_equal(ot_transfer(photo, look), ot_transfer(photo, look))
     assert not np.array_equal(ot_transfer(photo, look), ot_transfer(photo, look, seed=1))
+
+
+@pytest.mark.parametrize("match", [hist_match, moment_match, ot_transfer])
+def test_flat_photos_all_move_to_the_same_reference_colour(match, look):
+    results = [match(flat(level), look, 1).astype(int) for level in (0, 128, 180)]
+
+    for result in results:
+        assert (result == result[0, 0]).all()
+        assert np.abs(result - results[0]).max() <= 1
+
+
+@pytest.mark.parametrize("match", [hist_match, moment_match])
+def test_a_grey_photo_gets_one_tint_not_coloured_noise(match, look):
+    grey = np.repeat(camera()[::4, ::4, None], 3, axis=2)
+
+    colour = to_lab(match(grey, look, 1))[..., 1:]
+    inside_gamut = (to_lab(grey)[..., 0] > 20) & (to_lab(grey)[..., 0] < 70)
+
+    assert colour[inside_gamut].std(axis=0).max() < 2
