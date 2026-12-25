@@ -178,7 +178,7 @@ applies, so week 3's agent and grid rows can be repeated.
   picked worse than always taking the low-strength match (held out 10.03 against 9.67 for
   `tone_match` 0.25), because its style term has no signal among different edits.
 - **d. A style term from the statistics that correlate with the expert:** dropped. On ids 1 to 25 no
-  statistic has a mean per-image Spearman above +0.01 (dark -0.22 to -0.17, warmth -0.12 to -0.06),
+  statistic has a mean per-image Spearman above +0.013 (dark -0.22 to -0.17, warmth -0.12 to -0.06),
   so there is nothing to build it from.
 
 ## Week 4: regions, instructions, full resolution

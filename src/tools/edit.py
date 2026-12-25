@@ -26,7 +26,10 @@ class EditRefused(RuntimeError):
 @functools.cache
 def _pipeline():
     import torch
-    from diffusers import EulerAncestralDiscreteScheduler, StableDiffusionInstructPix2PixPipeline
+    from diffusers import (
+        EulerAncestralDiscreteScheduler,
+        StableDiffusionInstructPix2PixPipeline,
+    )
 
     pipe = StableDiffusionInstructPix2PixPipeline.from_pretrained(
         MODEL_ID, revision=REVISION, dtype=torch.float16

@@ -82,12 +82,13 @@ def run_loop(
                 verdict = judge(result)
                 calls += 1
             entry |= {"report": report, "judge": verdict}
-            entry["decision"] = outcome(report, best_report)
-            history.append(f"round {number}: {describe(step['action'])} -> {entry['decision']}")
             damaged = vlm_judge.damaged(verdict)
-            if damaged:
-                entry["decision"] = "rejected, the judge says the photo is badly damaged"
-                history[-1] = f"round {number}: {describe(step['action'])} -> {entry['decision']}"
+            entry["decision"] = (
+                "rejected, the judge says the photo is badly damaged"
+                if damaged
+                else outcome(report, best_report)
+            )
+            history.append(f"round {number}: {describe(step['action'])} -> {entry['decision']}")
             better = report["eligible"] and report["score"] > best_report["score"] and not damaged
             critique = {"report": report, "judge": verdict, "kept": better}
             if better:
