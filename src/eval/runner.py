@@ -16,13 +16,12 @@ from agent import vlm
 from agent.b2 import run_b2
 from agent.grid import best_of_grid
 from agent.loop import run_agent
-from eval import metrics
+from eval import metrics, stats
 from tools.color import hist_match
 from tools.profile import build_style_profile
 from tools.region import with_regions
 from tools.registry import apply_call
 
-RESAMPLES = 10_000
 LOW_ALPHA = 0.25  # of the b1_low control
 
 
@@ -102,13 +101,11 @@ def system_for(name: str, cache_dir: Path, **agent_options) -> Callable:
 def summarize(rows: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
     """Mean of every number column, with a 95% bootstrap interval over the images."""
     numbers = rows.drop(columns="id").astype(float)
-    picks = np.random.default_rng(seed).integers(0, len(numbers), (RESAMPLES, len(numbers)))
-    means = numbers.to_numpy()[picks].mean(axis=1)
-    low, high = np.quantile(means, [0.025, 0.975], axis=0)
     table = pd.DataFrame(
-        {"mean": numbers.mean(), "ci_low": low, "ci_high": high}, index=numbers.columns
+        {name: stats.bootstrap(numbers[name], seed) for name in numbers},
+        index=["mean", "ci_low", "ci_high"],
     )
-    return table.rename_axis("column")
+    return table.T.rename_axis("column")
 
 
 def plan_spread(traces: Sequence[Mapping]) -> tuple[int, pd.DataFrame]:
