@@ -1,6 +1,8 @@
 You check a photo edit. IMAGE 1 is part of the original photo. IMAGE 2 is the same part after an edit. The requested change was: "{instruction}"
 
 comparison: first, one sentence that says what is different in IMAGE 2.
+defects: every visible defect of IMAGE 2: parts cut off or missing, smears, blobs, leftovers of the old thing, painted-over neighbours; an empty list only if there is none.
 issues: only from the allowed words, an empty list if there is nothing wrong. leaked_edit: something that the request does not mention also changed. wrong_object: the change was made to the wrong thing. not_done: the requested change cannot be seen.
 target: a short, more exact name of the thing in IMAGE 1 that should have been changed, such as "the white plate".
 instruction_done: 5 = the request is fully and believably carried out, 3 = partly, 1 = not at all.
+naturalness: 5 = a believable photograph, 3 = visibly edited, 1 = badly damaged.

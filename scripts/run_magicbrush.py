@@ -1,12 +1,12 @@
-"""Experiment 2 on MagicBrush DEV turns: a single editor pass against ground, edit, verify, retry.
+"""Experiment 2 on MagicBrush DEV turns: a single editor pass against ground, edit, judge, retry.
 
     uv run python scripts/run_magicbrush.py [--limit N]   # results/exp2_{magicbrush,summary}.csv
 
 `single_pass` is the MagicBrush InstructPix2Pix editor once on the whole photo; `agent` is
 agent.instruct with the target named by the router; `no_edit` returns the source (the floor that
 pixel errors must be read against). `success` is the VLM judge's mark of at least 4 on the crop of
-MagicBrush's own mask; the same VLM verifies the agent's attempts, so it is not an independent
-judge. Both csv files are rewritten after every turn. Pictures stay in .cache/exp2/.
+MagicBrush's own mask; the same VLM picks the agent's attempt, and it cannot tell good edits from
+bad (week 4 review), so it is no measure of quality. Both csv files are rewritten after every turn. Pictures stay in .cache/exp2/.
 """
 
 import argparse
@@ -70,7 +70,7 @@ def score(turn: dict, result: np.ndarray) -> dict:
         "clip_in_mask": instruction.text_score(result, mask, text),
         "leakage": instruction.leakage(source, result, mask),
         "judged_done": done,
-        "success": int(done >= instruct.ACCEPT_DONE),
+        "success": int(done >= instruct.STOP_AT),
     }
 
 

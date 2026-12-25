@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from agent.instruct import LABEL
 from agent.loop import describe
 
 
@@ -58,8 +59,13 @@ def _judge(verdict: Mapping | None) -> str:
     if not verdict["valid"]:
         return f"invalid reply ({verdict['error'].splitlines()[0]})"
     if "instruction_done" in verdict:
+        natural = verdict.get("naturalness")  # not asked before the week 4 review
         issues = ", ".join(verdict["issues"]) or "none"
-        return f"done {verdict['instruction_done']}/5, issues: {issues}"
+        defects = ", ".join(verdict.get("defects", [])) or "none"
+        return (
+            f"done {verdict['instruction_done']}/5, issues: {issues}"
+            + (f", natural {natural}/5, defects: {defects}" if natural else "")
+        )
     return (
         f"style {verdict['style_match']}/5, natural {verdict['naturalness']}/5, issues: "
         f"{', '.join(verdict['issues']) or 'none'}; {verdict['suggested_fix']}"
@@ -98,6 +104,14 @@ def _edit_card(entry: Mapping) -> list[str]:
     return [*lines, f"- decision: **{entry['decision']}**"]
 
 
+def _edit_outcome(part: Mapping) -> tuple[str, str]:
+    """(stop reason, note) of an edit. Old traces said "accepted"; no edit is shown as that."""
+    reason, note = part["stop_reason"], part["note"]
+    if part.get("returned_round") and not note.startswith(LABEL):
+        note = f"{LABEL}: {note}"
+    return ("early_stop" if reason == "accepted" else reason), note
+
+
 def cards(trace: Mapping) -> str:
     """Markdown: the parts of a run, one card per round."""
     if "mode" in trace:
@@ -108,7 +122,8 @@ def cards(trace: Mapping) -> str:
     for title, part, card in parts:
         if not part:
             continue
-        lines.append(f"### {title}: {part['stop_reason']} ({part['note']})")
+        outcome = _edit_outcome(part) if card is _edit_card else (part["stop_reason"], part["note"])
+        lines.append(f"### {title}: {outcome[0]} ({outcome[1]})")
         for entry in part["rounds"]:
             lines += card(entry)
     return "\n".join(lines)

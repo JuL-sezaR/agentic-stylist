@@ -1,15 +1,18 @@
+import json
+
 import numpy as np
 
-from agent import router
-from agent.instruct import crop_around, edit_loop
+from agent import router, vlm
+from agent.instruct import crop_around, edit_loop, judge_edit
 from agent.router import run_request
 from tools.edit import EditRefused
 
 PHOTO = np.zeros((8, 8, 3), np.uint8)
 
 
-def verdict(done, *issues, target=""):
-    return {"valid": True, "instruction_done": done, "issues": list(issues), "target": target}
+def verdict(done, *issues, target="", natural=5, defects=()):
+    return {"valid": True, "instruction_done": done, "issues": list(issues), "target": target,
+            "naturalness": natural, "defects": list(defects)}
 
 
 def run(verdicts, *, found=True, refuse=()):
@@ -32,10 +35,44 @@ def run(verdicts, *, found=True, refuse=()):
     return int(result[0, 0, 0]), trace, grounds
 
 
-def test_a_done_edit_stops_the_loop():
-    value, trace, grounds = run([verdict(5)])
+def test_a_clean_done_edit_stops_the_loop_but_is_never_called_accepted():
+    value, trace, grounds = run([verdict(4, natural=4)])
 
-    assert value == 10 and trace["stop_reason"] == "accepted" and len(grounds) == 1
+    assert value == 10 and trace["stop_reason"] == "early_stop" and len(grounds) == 1
+    assert trace["note"].startswith("best attempt, please check")
+    assert "accepted" not in json.dumps(trace)
+
+
+def test_low_naturalness_or_a_defect_uses_all_attempts_and_returns_the_best():
+    value, trace, _ = run(
+        [verdict(3, natural=3), verdict(5, natural=3), verdict(4, natural=4, defects=["a smear"])]
+    )
+
+    assert value == 20 and trace["stop_reason"] == "round_budget" and len(trace["rounds"]) == 3
+    assert trace["note"] == "best attempt, please check: returned the result of round 2"
+
+
+def test_a_badly_damaged_result_is_never_returned():
+    value, trace, _ = run([verdict(5, natural=1)] * 3)
+
+    assert value == 0 and trace["returned_round"] == 0
+
+
+def test_the_judge_is_asked_about_defects_and_naturalness(tmp_path, monkeypatch):
+    sent = []
+    reply = {"comparison": "-", "defects": ["cut off"], "issues": [], "target": "cup",
+             "instruction_done": 5, "naturalness": 2}
+
+    def chat(body):
+        sent.append(body["messages"][0]["content"])
+        return json.dumps(reply)
+
+    monkeypatch.setattr(vlm, "_chat", chat)
+
+    answer = judge_edit(PHOTO, PHOTO, "make it blue", cache_dir=tmp_path)
+
+    assert answer["valid"] and answer["defects"] == ["cut off"] and answer["naturalness"] == 2
+    assert "defects:" in sent[0] and "naturalness:" in sent[0]
 
 
 def test_a_retry_takes_the_knob_of_the_issue_and_the_best_attempt_is_returned():

@@ -1,4 +1,6 @@
-"""The instruction path: ground the target, edit inside the mask, check, retry with another knob."""
+"""The instruction path: ground the target, edit inside the mask, ask the judge, retry with another
+knob. The judge cannot tell a good edit from a bad one (week 4 review), so what comes back is a best
+attempt for a person to check, never a verified or accepted edit."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -17,15 +19,20 @@ from tools.ground import GROW, ground
 
 PROMPT = Path(__file__).resolve().parents[2] / "configs" / "prompts" / "instruction_judge.txt"
 ATTEMPTS = 3
-MIN_DONE, ACCEPT_DONE = 3, 4  # a lower verdict is never returned; this one ends the loop
+# a lower "done" is never returned; "done" and "naturalness" both this high, and nothing named wrong,
+# end the loop early
+MIN_DONE, STOP_AT = 3, 4
+LABEL = "best attempt, please check"
 WIDE = 4  # times GROW: more room when nothing visible happened
 
 
 class EditVerdict(BaseModel):  # the model writes the fields in this order: look first, then score
     comparison: str
+    defects: list[str] = Field(max_length=5)
     issues: list[Literal[tuple(INSTRUCTION_ISSUES)]] = Field(max_length=3)
     target: str
     instruction_done: int = Field(ge=1, le=5)
+    naturalness: int = Field(ge=1, le=5)
 
 
 def crop_around(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -65,7 +72,8 @@ def edit_loop(
     score_fn: Callable | None = None,  # (image, mask, text) -> float, for the trace
     attempts: int = ATTEMPTS,
 ) -> tuple[np.ndarray, dict]:
-    """(result, trace): the best attempt the judge rates at least MIN_DONE, else the input."""
+    """(result, trace): the attempt the judge rates best among those done at least MIN_DONE and not
+    badly damaged, else the input."""
     judge_fn = judge_fn or (lambda original, result: judge_edit(original, result, instruction))
     phrase, grow = target, GROW
     best, best_round, best_rank = image.copy(), 0, None
@@ -88,19 +96,25 @@ def edit_loop(
         entry["judge"] = verdict
         if score_fn:
             entry["clip_inside"] = [score_fn(picture, mask, instruction) for picture in (image, result)]
-        done = verdict["instruction_done"] if verdict["valid"] else 0
-        issues = verdict["issues"] if verdict["valid"] else []
-        rank = done - len(issues)
-        entry["decision"] = f"rated {done}/5, issues: {', '.join(issues) or 'none'}"
-        if done >= MIN_DONE and (best_rank is None or rank > best_rank):
+        done, natural = 0, 0
+        issues, defects = [], []
+        if verdict["valid"]:
+            done, natural = verdict["instruction_done"], verdict["naturalness"]
+            issues, defects = verdict["issues"], verdict["defects"]
+        rank = done + natural - len(issues) - bool(defects)
+        entry["decision"] = (
+            f"rated done {done}/5, natural {natural}/5, issues: {', '.join(issues) or 'none'}, "
+            f"defects: {', '.join(defects) or 'none'}"
+        )
+        if done >= MIN_DONE and natural > 1 and (best_rank is None or rank > best_rank):
             best, best_round, best_rank = result, number, rank
-        if done >= ACCEPT_DONE and not issues:
-            reason = "accepted"
+        if min(done, natural) >= STOP_AT and not issues and not defects:
+            reason = "early_stop"
             break
         if "wrong_object" in issues and verdict.get("target", "").strip():
             phrase = verdict["target"].strip()
         grow = 0.0 if "leaked_edit" in issues else GROW * (WIDE if "not_done" in issues else 1)
-    note = f"returned the result of round {best_round}"
+    note = f"{LABEL}: returned the result of round {best_round}"
     if best_round == 0:
         note = "no attempt carried the instruction out: returned the photo unchanged"
     return best, {
