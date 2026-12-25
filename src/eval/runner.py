@@ -30,6 +30,8 @@ class Config(BaseModel):
     system: Literal["b0", "b1", "b1_low", "b2", "grid", "agent"]
     split: Literal["dev", "test"] = "dev"
     k: int = Field(default=5, ge=1, le=10)  # reference photos per image
+    base_alpha: float = Field(default=0.0, ge=0, le=1)  # agent: tone_match before the loop
+    steer: bool = False  # agent: slider directions from the measured numbers
 
 
 def load_config(path: Path) -> Config:
@@ -57,7 +59,7 @@ def score(expert: np.ndarray, result: np.ndarray) -> dict[str, float]:
     return {name: getattr(metrics, name)(expert, result) for name in names}
 
 
-def system_for(name: str, cache_dir: Path) -> Callable:
+def system_for(name: str, cache_dir: Path, **agent_options) -> Callable:
     """(image, reference images, their profile) -> (result, trace)."""
 
     def b2(image, refs, profile):
@@ -68,7 +70,7 @@ def system_for(name: str, cache_dir: Path) -> Callable:
         return hist_match(image, profile, alpha=LOW_ALPHA), {"model_calls": 0}
 
     def agent(image, refs, profile):
-        return run_agent(image, refs, profile, cache_dir=cache_dir)
+        return run_agent(image, refs, profile, cache_dir=cache_dir, **agent_options)
 
     return {
         "b0": lambda image, refs, profile: (image.copy(), {"model_calls": 0}),
@@ -138,7 +140,10 @@ def run_experiment(
     only after the system has answered, for scoring.
     """
     ids = split_ids(splits, config.split, allow_test)[:limit]
-    system = system_for(config.system, cache_dir)
+    options = {}
+    if config.base_alpha or config.steer:
+        options = {"base_alpha": config.base_alpha, "steered": config.steer}
+    system = system_for(config.system, cache_dir, **options)
     name = run_name(config, limit)
     folder, trace_folder = out / name, traces / name
     for made in (folder / "outputs", trace_folder):

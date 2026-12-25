@@ -146,3 +146,29 @@ def test_an_unreadable_reply_changes_the_next_prompt():
     _, _, seen = run([{"valid": False, "error": "bad"}] * 2, fake_critic({0: -1.0}))
 
     assert "could not be read" in seen[1][1][0]  # else temperature 0 repeats the same reply
+
+
+def run_from(start, steps, critic):
+    plans = iter(steps)
+    result, trace = run_loop(
+        PHOTO,
+        start_image=np.full((4, 4, 3), start, np.uint8),
+        plan=lambda *args: next(plans),
+        critic=critic,
+        judge=lambda result: None,
+        apply=lambda current, call: current + np.uint8(call["level"]),
+    )
+    return int(result[0, 0, 0]), trace
+
+
+def test_an_eligible_starting_image_is_the_first_state_and_is_kept_unless_beaten():
+    value, trace = run_from(1, [step(1), step(2)], fake_critic({1: -0.5, 2: -0.9, 3: -0.7}))
+
+    assert value == 1 and trace["returned_round"] == 0 and trace["started_from"] == "base"
+    assert trace["start"]["score"] == -0.5
+
+
+def test_a_starting_image_over_a_limit_is_dropped_for_the_input():
+    value, trace = run_from(1, [], fake_critic({0: 0.0, 1: 0.5}, matched={0}, ineligible={1}))
+
+    assert value == 0 and trace["started_from"] == "input"

@@ -23,6 +23,19 @@ LABELS = {
 }
 
 
+# the slider that moves each measured number; tint has none
+KNOB_OF = {
+    "dark": "shadows",
+    "median": "exposure",
+    "bright": "highlights",
+    "contrast": "contrast",
+    "chroma": "saturation",
+    "warmth": "temperature",
+}
+KNOBS = (*KNOB_OF.values(), "tint")
+MAX_KNOBS = 2
+
+
 class Step(BaseModel):
     observed_difference: str
     action: NoChange | ParamEdit | MomentMatch | HistMatch | OtTransfer
@@ -36,6 +49,24 @@ def measured_table(stats: dict, look: Look) -> str:
         verdict = "raise it" if value < low else "lower it" if value > high else "matches"
         lines.append(f"- {label}: {value:.1f}, wanted {low:.1f} to {high:.1f} -> {verdict}")
     return "\n".join(lines)
+
+
+def steer(action: dict, stats: dict, look: Look) -> dict:
+    """The model's slider sizes with the directions the numbers ask for, at most MAX_KNOBS of them.
+
+    A slider whose number already matches goes to 0; an edit with nothing left is no_change.
+    """
+    if action["tool"] != "param_edit":
+        return action
+    wanted = {}
+    for name, knob in KNOB_OF.items():
+        target, spread = look.target[name], TOLERANCE_SCALE * look.tolerance[name]
+        direction = int(stats[name] < target - spread) - int(stats[name] > target + spread)
+        wanted[knob] = direction * abs(action[knob])
+    kept = sorted((knob for knob in wanted if wanted[knob]), key=lambda k: -abs(wanted[k]))[:MAX_KNOBS]
+    if not kept:
+        return {"tool": "no_change"}
+    return {**action, **{knob: wanted[knob] if knob in kept else 0.0 for knob in KNOBS}}
 
 
 def critique_text(critique: dict | None) -> str:
