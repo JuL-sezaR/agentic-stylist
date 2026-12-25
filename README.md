@@ -29,8 +29,38 @@ Check that it works:
 uv run python -c "import agent, tools, eval"
 ```
 ```powershell
+uv run python scripts/check_gpu.py
+```
+```powershell
 uv run pytest
 ```
+
+One LPIPS test is skipped until the AlexNet weights (233 MiB) are cached; this downloads them:
+
+```powershell
+uv run python -c "from eval import metrics; from skimage.data import astronaut; metrics.lpips(astronaut(), astronaut())"
+```
+
+## Data
+
+Read the licences in [docs/data.md](docs/data.md) first. Downloads resume and skip complete files.
+
+```powershell
+uv run python scripts/download_data.py fivek
+```
+```powershell
+uv run python scripts/download_data.py magicbrush
+```
+```powershell
+uv run python scripts/download_data.py unsplash --zip unsplash-research-dataset-lite-latest.zip
+```
+```powershell
+uv run python scripts/prepare_fivek.py
+```
+
+The last one renders FiveK to the aligned sRGB pairs that every experiment uses. The Unsplash zip
+comes from <https://unsplash.com/data/lite/latest>. The committed splits are in `splits/`; the test
+ids are frozen.
 
 ## Asking the VLM
 
