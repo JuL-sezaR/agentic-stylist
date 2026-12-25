@@ -161,3 +161,84 @@ contribution statements (21), citation check (22).
 ## May be cut (Week 4 order)
 `sdedit` rows (14), `ground` and `local_edit` (12), `region_match` (1, 4). If cut, keep the section,
 state the reason and the date.
+
+## Findings from the first results (dev only)
+
+Sources: README.md (Results), docs/decisions.md, and the M2, M3, M4 reports and red reviews in
+.superpowers/sdd/Todo/. Numbers are dev-set means (50 images, against expert C at 512 px) unless
+marked. ΔE00 is colour difference: lower is better. No test-split number is used anywhere.
+
+### 1. Five findings worth showing
+
+1. **The loop adds nothing measurable over its own start.** ΔE00: agent 10.03, start alone
+   (`moment_match` at 0.25) 10.04, B1 at 0.25 10.04, B0 no edit 10.62. Agent minus start:
+   -0.01 (paired 95% interval -0.08 to +0.07). The loop changed the start on 15 of 50 images:
+   9 better, 6 worse.
+   Source: README Results; task-m4-report.md MVP table; README "What this says".
+   Show: the MVP table, and a paired-difference chart from results/dev_paired.csv (named in README).
+
+2. **Full-strength matching is worse than no edit; low strength is not.** ΔE00: B0 10.62,
+   B1 16.16, B2 14.59, B1 at alpha 0.25 10.04. Median style distance: B0 11.7, B1 3.2, expert 9.7,
+   so a low style distance does not mean a good edit.
+   Source: README Results; task-m2-report.md "Diagnostics"; decisions.md "Surprise (week 2)".
+   Show: bar chart of ΔE00 per system with the README intervals; the small diagnostics table.
+
+3. **The agent beats B2 mainly because it edits less.** Agent 10.03 against B2 14.59: paired
+   -4.56 (-5.98 to -3.21). B2 applied `hist_match` then `param_edit` on 47 of 50 images, with
+   exposure from -0.8 to +0.5. Agent against B0: -0.59 (-1.17 to -0.00), a small gain.
+   Source: README; task-m2-report.md "B2 settings"; task-m4-report.md paired list.
+   Show: the B2 settings table next to per-image edit size. Say "B2 over-edits", not "the agent
+   understands the look".
+
+4. **Full resolution keeps the fine detail, but show the worst case too.** On 12 photos of about
+   10 MP: ΔE00 0.67 from the accepted result (the unedited photo already differs by 0.23); detail
+   correlation 0.98, against 0.26 for enlarging the small result.
+   Worst case (red-m4.md, from results/fullres/check.csv): a0601 has 1.72 times the original's detail
+   energy and ΔE00 1.11. Enlarging scored ΔE00 0.69 against 0.67 for the LUT.
+   Source: README; task-m4-report.md deliverable 5; results/fullres/.
+   Show: the mean table next to a0601's row.
+
+5. **Masks stop leakage; instruction edits are often wrong.** Mean Lab change outside the mask:
+   0.0 for masked edits, 1.3 for MagicBrush's own target images, 7.5 for the same editor unmasked,
+   16.5 for a deliberately bad edit (49 dev turns, 1 refused by the safety checker).
+   Quality, hand-judged: of four dev examples one right, one partial, one weak, one wrong; the judge
+   accepted all four (before the week 5 prompt change). CLIP inside the mask barely separates: 0.243 untouched, 0.258 edited, 0.241 bad.
+   Source: README; task-m4-report.md deliverables 2 and 3; results/instruction/.
+   Show: a bar chart of outside-mask change, and a four-row table of the examples with verdicts.
+
+### 2. Claims the notebook must NOT make
+
+- "The agent beats no edit." The margin is 0.59 (0.00 to 1.17) and comes from the fixed start alone.
+- "The loop or the VLM adds value." Agent minus start is -0.01; agent minus the no-VLM grid is -0.13
+  (-0.67 to 0.36), both within noise.
+- "The agent learns the expert's look." Reference style statistics do not track the expert (style
+  term Spearman -0.08); the +0.42 critic correlation comes from the edit-size penalty.
+- "The oracle score of 7.05 is reachable." It picks the best of 24 edits using the expert's own image.
+- "Held-out numbers are clean." The start and strength were chosen on ids 1 to 25 after ids 26 to 50
+  were already known, and the critic limits were read off all 50 images.
+- "Accepted means good." The judge accepted all four instruction examples, including the wrong one,
+  and a coffee-cup edit with a broken cup was rated 5/5 (red-m4.md).
+- "Instruction edits work." One of four was right, by hand.
+- "Full resolution is lossless." The worst photo (a0601) fails the detail check (1.72 times).
+- "The week 3 agent is the agent." It returned the input unchanged on 47 of 50 images; use it only as history.
+- "The speeds are measured results." s/image was taken on a shared GPU, and all model answers came from cache.
+- "B2 is a fair baseline." Its prompt was revised once and not tuned further.
+- "The style distance is a score." It is a stop signal only (task-m2-report.md concern 2).
+
+### 3. Next experiments (untested ideas)
+
+- Untested idea: learn the expert's change from the references' before and after pairs (the setting
+  rule forbids this today, so it is a team decision first; decisions.md "For the team").
+- Untested idea: set each slider's direction in code from measured medians, not from the planner's
+  reading (task-m3-report.md concern 4, not done).
+- Untested idea: calibrate the instruction judge on labelled good and bad edits before trusting
+  "accepted" (red-m4 found a defect question gave 3/5 to all five results, so that fix alone is not enough).
+
+### Added by week 5 (first 20 dev ids, small samples)
+
+- No part of the loop measurably helps at K = 5: start alone 9.51, agent 9.57, without the judge 9.56,
+  without the critic 10.12. Source: `results/ablation.csv`; show the ablation table.
+- With few references the loop does harm: agent minus its own start +0.94 at K = 1 (0.13 to 1.97),
+  +0.36 at K = 3 (0.08 to 0.69), +0.06 at K = 5. Source: `results/exp1_k_sweep.csv`; show `results/k_sweep.png`.
+  Several K values were tested on 20 images, so do not lean on one p value.
+- The critic scores the agent's result above the expert's own retouch on 48 of 50 dev images.
