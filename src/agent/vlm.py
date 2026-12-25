@@ -16,6 +16,7 @@ OLLAMA_URL = "http://localhost:11434/api/chat"
 OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192, "presence_penalty": 0}
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "vlm"
 real_calls = 0  # requests this process sent to the model; cache hits do not count
+tokens = {"prompt": 0, "output": 0}  # of those requests, as Ollama counts them
 
 
 def _chat(body: dict) -> str:
@@ -24,6 +25,8 @@ def _chat(body: dict) -> str:
     )
     with urllib.request.urlopen(request, timeout=600) as response:
         reply = json.load(response)
+    tokens["prompt"] += reply.get("prompt_eval_count", 0)
+    tokens["output"] += reply.get("eval_count", 0)
     if reply.get("done_reason") == "length":  # else it surfaces as a baffling JSON error
         raise RuntimeError(f"{body['model']} ran out of context before finishing its answer")
     return reply["message"]["content"]

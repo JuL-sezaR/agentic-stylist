@@ -1,0 +1,6 @@
+name: ablation_region_start_only
+system: fixed
+split: dev
+k: 5
+first: 20
+start: {tool: region_match, alpha: 0.25}

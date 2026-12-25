@@ -39,11 +39,16 @@ def main() -> None:
     parser.add_argument("--allow-test", action="store_true", help="really run the frozen test ids")
     parser.add_argument("--limit", type=int, help="only the first N ids")
     parser.add_argument("--out", type=Path, default=ROOT / "results")
+    parser.add_argument("--k", type=int, help="override the config's k (renames to <name>-k<K>)")
+    parser.add_argument("--split", choices=("dev", "test"), help="override the config's split")
+    parser.add_argument("--first", type=int, help="only the first N ids, keeping the folder name")
     args = parser.parse_args()
 
-    config = runner.load_config(args.config)
+    config = runner.override(
+        runner.load_config(args.config), k=args.k, split=args.split, first=args.first
+    )
     splits = json.loads((ROOT / "splits" / "fivek.json").read_text("utf-8"))
-    ids = runner.split_ids(splits, config.split, args.allow_test)[: args.limit]
+    ids = runner.split_ids(splits, config.split, args.allow_test)[: config.first][: args.limit]
     require_images(ids, splits, config.k)
     blank = np.zeros((64, 64, 3), np.uint8)
     metrics.lpips(blank, blank)  # load LPIPS and CLIP before the clock starts

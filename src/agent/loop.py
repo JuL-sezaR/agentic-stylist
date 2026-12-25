@@ -45,7 +45,7 @@ def run_loop(
     *,
     plan: Callable,  # (best image, its report, last critique, history) -> step
     critic: Callable,  # (result) -> report
-    judge: Callable,  # (result) -> verdict
+    judge: Callable | None,  # (result) -> verdict; None: the numbers decide alone
     apply: Callable,  # (image, call) -> image
     budget: Budget = Budget(),
     start_image: np.ndarray | None = None,
@@ -78,7 +78,7 @@ def run_loop(
             result = apply(best, step["action"])
             report = critic(result)
             verdict = None
-            if report["eligible"] and calls < budget.calls:  # the judge cannot save a failure
+            if judge and report["eligible"] and calls < budget.calls:  # cannot save a failure
                 verdict = judge(result)
                 calls += 1
             entry |= {"report": report, "judge": verdict}
@@ -123,6 +123,22 @@ def run_loop(
     }
 
 
+def single_step(start: np.ndarray, *, plan: Callable, critic: Callable, apply: Callable):
+    """The ablation without a critic: one planned call, returned unchecked."""
+    step = plan(start, critic(start), None, [])
+    edited = step["valid"] and step["action"]["tool"] != "no_change"
+    entry = {"round": 1, **step, "decision": "returned without a critic"}
+    result = apply(start, step["action"]) if edited else start.copy()
+    return result, {
+        "rounds": [entry],
+        "stop_reason": "single_round",
+        "returned_round": int(edited),
+        "note": "no critic: the one planned call was returned as it is",
+        "model_calls": 1,
+        "valid": step["valid"],
+    }
+
+
 def run_agent(
     image: np.ndarray,
     refs: Sequence[np.ndarray],
@@ -133,14 +149,25 @@ def run_agent(
     budget: Budget = Budget(),
     start: dict | None = None,
     steered: bool = False,
+    critic: str = "both",
+    words: bool = False,
 ) -> tuple[np.ndarray, dict]:
     """The loop with the real planner, critic, judge and tools. `start` is a tool call whose result
     the loop begins from and measures edit cost from (the input, if that result fails a hard
-    limit); `steered` takes the direction of every slider from the numbers."""
+    limit); `steered` takes the direction of every slider from the numbers.
+
+    For the ablations: `critic` is "both", "numeric" (no judge), "vlm" (the judge's marks rank, with
+    no hard limit) or "none" (one round, unchecked); with `words` the planner reads a description
+    of the references where it would read their numbers."""
+    if words and steered:
+        raise ValueError("words cannot be used with steer: steering reads the references' numbers")
     look = numeric.reference_look(refs)
+    text = planner.describe_refs(refs, cache_dir=cache_dir) if words else None
 
     def plan(current, report, critique, history):
-        step = planner.plan(current, refs, look, report, critique, history, cache_dir=cache_dir)
+        step = planner.plan(
+            current, refs, look, report, critique, history, cache_dir=cache_dir, words=text
+        )
         if not (steered and step["valid"]):
             return step
         action = planner.steer(step["action"], report["stats"], look)
@@ -151,14 +178,34 @@ def run_agent(
         start_image = apply_call(image, start, profile)
         numbers = numeric.measure(image, start_image, perceptual=perceptual)
         cost_from = start_image if all(numeric.limits_passed(numbers).values()) else image
-    return run_loop(
-        image,
-        start_image=start_image,
-        plan=plan,
-        critic=lambda result: numeric.report(
-            image, result, look, perceptual=perceptual, start=cost_from
-        ),
-        judge=lambda result: vlm_judge.judge(image, result, refs, cache_dir=cache_dir),
-        apply=lambda current, call: apply_call(current, call, profile),
-        budget=budget,
-    )
+    def judge(result):
+        return vlm_judge.judge(image, result, refs, cache_dir=cache_dir)
+
+    def assess(result):
+        report = numeric.report(image, result, look, perceptual=perceptual, start=cost_from)
+        if critic != "vlm":
+            return report
+        verdict = judge(result)  # asked again by the loop, and then answered from the cache
+        marks = verdict["style_match"] + verdict["naturalness"] if verdict["valid"] else 0
+        return {**report, "score": marks / 10, "matched": marks == 10, "eligible": True, "passes": {}}
+
+    def apply(current, call):
+        return apply_call(current, call, profile)
+
+    if critic == "none":
+        start_at = image if start_image is None else start_image
+        result, trace = single_step(start_at, plan=plan, critic=assess, apply=apply)
+    else:
+        result, trace = run_loop(
+            image,
+            start_image=start_image,
+            plan=plan,
+            critic=assess,
+            judge=None if critic == "numeric" else judge,
+            apply=apply,
+            budget=budget,
+        )
+        trace["model_calls"] += critic == "vlm"  # the judge of the starting image
+    if words:
+        trace = {**trace, "words": text, "model_calls": trace["model_calls"] + 1}
+    return result, trace

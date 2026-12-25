@@ -227,6 +227,6 @@ __marimo__/
 .cache/
 
 # Experiment outputs: images and per-image traces
-/results/*/outputs/
+/results/**/outputs/
 /results/*-limit*/
 /traces/*/

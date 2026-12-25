@@ -19,6 +19,7 @@ from agent.loop import run_agent
 from eval import metrics
 from tools.color import hist_match
 from tools.profile import build_style_profile
+from tools.region import with_regions
 from tools.registry import apply_call
 
 RESAMPLES = 10_000
@@ -33,10 +34,21 @@ class Config(BaseModel):
     k: int = Field(default=5, ge=1, le=10)  # reference photos per image
     start: dict[str, str | float] | None = None  # agent: where the loop begins; fixed: the edit
     steer: bool = False  # agent: slider directions from the measured numbers
+    critic: Literal["both", "numeric", "vlm", "none"] = "both"  # agent ablations
+    words: bool = False  # agent ablation: the planner reads a description, not reference numbers
+    first: int | None = Field(default=None, ge=1)  # only the first N ids of the split
 
 
 def load_config(path: Path) -> Config:
     return Config.model_validate(yaml.safe_load(path.read_text("utf-8")))
+
+
+def override(config: Config, **changes) -> Config:
+    """A validated copy with the changes that are not None; another k or split gets its own name."""
+    changes = {key: value for key, value in changes.items() if value is not None}
+    suffix = f"-k{changes['k']}" if "k" in changes else ""
+    suffix += f"-{changes['split']}" if "split" in changes else ""
+    return Config.model_validate(config.model_dump() | changes | {"name": config.name + suffix})
 
 
 def split_ids(splits: Mapping, name: str, allow_test: bool) -> list[str]:
@@ -144,10 +156,15 @@ def run_experiment(
     The reference images are the expert's retouches of pool photos. A target's own retouch is read
     only after the system has answered, for scoring.
     """
-    ids = split_ids(splits, config.split, allow_test)[:limit]
+    ids = split_ids(splits, config.split, allow_test)[: config.first][:limit]
     options = {}
     if config.start or config.steer:
         options = {"start": config.start, "steered": config.steer}
+    if config.critic != "both":
+        options["critic"] = config.critic
+    if config.words:
+        options["words"] = True
+    uses_regions = bool(config.start) and config.start["tool"] == "region_match"
     system = system_for(config.system, cache_dir, **options)
     name = run_name(config, limit)
     folder, trace_folder = out / name, traces / name
@@ -163,6 +180,8 @@ def run_experiment(
         refs = [load_image(images / "expert_c", ref_id) for ref_id in ref_ids]
         calls_before, start = vlm.real_calls, time.perf_counter()
         profile = None if config.system == "b0" else build_profile(refs)
+        if uses_regions:
+            profile = with_regions(profile, refs)
         result, trace = system(image, refs, profile)
         seconds = time.perf_counter() - start
 

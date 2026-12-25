@@ -1,0 +1,3 @@
+IMAGE 1 to IMAGE {count} are photos retouched by one person. They show different scenes.
+
+description: in two or three sentences, the look these photos share: how light or dark they are, their contrast, how strong their colours are and whether they lean warm or cool. Describe the retouching, not what is in the pictures.
