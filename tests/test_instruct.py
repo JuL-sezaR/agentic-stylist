@@ -1,6 +1,6 @@
 import numpy as np
 
-from agent.instruct import edit_loop
+from agent.instruct import crop_around, edit_loop
 from agent.router import run_request
 from tools.edit import EditRefused
 
@@ -74,3 +74,14 @@ def test_the_inputs_decide_the_mode_where_they_can():
     assert routed([], "do it", "style") == (0, "instruction", 1)  # asked for the target only
     assert routed([PHOTO], "do it", "instruction") == (0, "instruction", 1)
     assert routed([PHOTO], "do it", "both") == (3, "both", 1)  # style first, then the edit
+
+
+def test_the_judge_is_shown_the_masked_part_enlarged():
+    image = np.zeros((100, 200, 3), np.uint8)
+    image[40:60, 50:90] = 255
+    mask = image[..., 0] > 0
+
+    part = crop_around(image, mask)
+
+    assert max(part.shape[:2]) == 448 and part.shape[1] > part.shape[0]
+    assert part.mean() > 100  # mostly the masked square, not the black surroundings
