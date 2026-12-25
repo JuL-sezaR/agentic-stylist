@@ -206,7 +206,19 @@ def test_an_override_renames_the_run_and_is_validated():
     assert (changed.name, changed.k, changed.split, changed.first) == ("b1-k3-test", 3, "test", None)
     assert runner.override(config, k=None) == config
     assert runner.override(config, k=5, split="dev").name == "b1"  # nothing differs
-    assert runner.override(config, first=20).name == "b1-first20"
-    assert runner.override(runner.Config(name="ab", system="b1", first=20), first=20).name == "ab"
+    assert runner.override(config, first=20).name == "b1"  # keeps folder for report_week5.py
     with pytest.raises(ValidationError):
         runner.override(config, k=11)
+
+
+def test_shorter_first_run_refuses_to_overwrite_full_metrics(folders):
+    run(folders)
+    shorter = runner.Config(name="x_b0", system="b0", k=2, first=2)
+
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        runner.run_experiment(
+            shorter, splits=SPLITS, build_profile=fake_profile, measure=fake_score, **folders
+        )
+
+    saved = pd.read_csv(folders["out"] / "x_b0" / "metrics.csv")
+    assert len(saved) == 3

@@ -82,7 +82,7 @@ def test_the_judge_cannot_override_a_failed_limit():
     )
 
     assert value == 0 and trace["stop_reason"] == "stalled"
-    assert all(entry["judge"] is None for entry in trace["rounds"])
+    assert all(entry.get("judge") is None for entry in trace["rounds"])
 
 
 def test_stops_after_two_rounds_without_a_real_improvement():
@@ -231,8 +231,44 @@ def test_identical_repeated_call_on_same_best_is_skipped_and_resets_after_improv
     )
 
     assert applied == [(0, 2), (0, 1), (1, 1)]
-    assert trace["rounds"][1]["decision"].startswith("skipped")
+    skipped = trace["rounds"][1]
+    assert skipped["decision"].startswith("skipped")
+    assert "report" not in skipped and "judge" not in skipped
     assert result[0, 0, 0] == 1
+
+    # Verify trace readers (CLI formatter and viewer cards) handle skipped rounds cleanly.
+    from eval import runs, trace as trace_fmt
+
+    full_record = {
+        "id": "d1",
+        "system": "agent",
+        "references": ["p1"],
+        "start": {
+            "score": -1.0,
+            "style_distance": 1.0,
+            "edit_size": 0.0,
+            "lpips_input": 0.0,
+            "edge_ssim_input": 1.0,
+            "tone_order": 1.0,
+            "new_clipped_pct": 0.0,
+            "passes": {"limit": True},
+        },
+        "rounds": [
+            {
+                "round": 1,
+                "valid": True,
+                "observed_difference": "darker",
+                "action": {"tool": "add", "level": 2},
+                "decision": "skipped, already tried on this image",
+            }
+        ],
+        "stop_reason": "stalled",
+        "returned_round": 0,
+        "note": "stalled",
+        "model_calls": 1,
+    }
+    assert "skipped" in trace_fmt.format_trace(full_record)
+    assert "skipped" in runs.cards(full_record)
 
 
 def test_single_step_critic_none_drops_ineligible_start(monkeypatch):

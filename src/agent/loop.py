@@ -79,11 +79,7 @@ def run_loop(
         else:
             action_key = json.dumps(step["action"], sort_keys=True)
             if action_key in tried_on_best:
-                entry |= {
-                    "report": None,
-                    "judge": None,
-                    "decision": "skipped, already tried on this image",
-                }
+                entry["decision"] = "skipped, already tried on this image"
                 history.append(
                     f"round {number}: {describe(step['action'])} -> {entry['decision']}"
                 )

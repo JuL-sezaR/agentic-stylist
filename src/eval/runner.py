@@ -43,15 +43,10 @@ def load_config(path: Path) -> Config:
 
 
 def override(config: Config, **changes) -> Config:
-    """A validated copy with the changes that are not None; another k, split or first gets its own name."""
+    """A validated copy with the changes that are not None; another k or split gets its own name."""
     changes = {key: value for key, value in changes.items() if value is not None}
     suffix = f"-k{changes['k']}" if changes.get("k", config.k) != config.k else ""
     suffix += f"-{changes['split']}" if changes.get("split", config.split) != config.split else ""
-    suffix += (
-        f"-first{changes['first']}"
-        if changes.get("first", config.first) != config.first
-        else ""
-    )
     return Config.model_validate(config.model_dump() | changes | {"name": config.name + suffix})
 
 
@@ -170,6 +165,14 @@ def run_experiment(
     system = system_for(config.system, cache_dir, **options)
     name = run_name(config, limit)
     folder, trace_folder = out / name, traces / name
+    existing = folder / "metrics.csv"
+    if existing.is_file():
+        existing_rows = len(pd.read_csv(existing))
+        if existing_rows > len(ids):
+            raise ValueError(
+                f"refusing to overwrite {existing} ({existing_rows} rows) with a shorter run "
+                f"({len(ids)} rows); use --limit or --out"
+            )
     for made in (folder / "outputs", trace_folder):
         made.mkdir(parents=True, exist_ok=True)
 
