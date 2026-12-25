@@ -10,6 +10,7 @@ from tools.schemas import HistMatch, MomentMatch, OtTransfer, ParamEdit
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 OT_ROUNDS = 10
 QUANTILES = np.linspace(0, 1, 256)
+FLAT = 0.1  # a channel with less spread than this is one value plus rounding noise
 
 
 def _from_lab(lab: np.ndarray) -> np.ndarray:
@@ -25,7 +26,11 @@ def hist_match(image: np.ndarray, profile: StyleProfile, alpha: float = 1.0) -> 
         return image.copy()
     source = to_lab(image)
     matched = np.empty_like(source)
+    flat = source.std(axis=(0, 1)) < FLAT
     for channel, (low, high) in enumerate(LAB_RANGES):
+        if flat[channel]:  # ranking its noise would paint blotches
+            matched[..., channel] = profile.mean[channel]
+            continue
         _, index, counts = np.unique(source[..., channel], return_inverse=True, return_counts=True)
         quantiles = (np.cumsum(counts) - counts / 2) / counts.sum()  # mid-rank of equal values
         cdf = np.concatenate([[0], np.cumsum(profile.hist[channel])])
@@ -42,7 +47,7 @@ def moment_match(image: np.ndarray, profile: StyleProfile, alpha: float = 1.0) -
         return image.copy()
     source = to_lab(image)
     mean, std = source.mean(axis=(0, 1)), source.std(axis=(0, 1))
-    scale = profile.std / np.maximum(std, 1e-6)  # a flat channel only moves to the new mean
+    scale = np.where(std < FLAT, 0, profile.std / np.maximum(std, FLAT))  # flat: the new mean only
     matched = (source - mean) * scale + profile.mean
     return _from_lab(source + alpha * (matched - source))
 
@@ -57,10 +62,13 @@ def ot_transfer(
     if alpha == 0:
         return image.copy()
     source = to_lab(image)
-    moved = source.reshape(-1, 3).copy()
+    flat = source.std(axis=(0, 1)) < FLAT
+    moved = np.where(flat, source.mean(axis=(0, 1)), source).astype(np.float32).reshape(-1, 3)
+    if flat.all():  # one colour has no distribution to transport
+        moved[:] = profile.mean
     rng = np.random.default_rng(seed)
     picks = rng.integers(0, len(moved), len(profile.sample))
-    for _ in range(OT_ROUNDS):
+    for _ in range(0 if flat.all() else OT_ROUNDS):
         axes = np.linalg.qr(rng.normal(size=(3, 3)))[0].astype(np.float32)
         along, target = moved @ axes, profile.sample @ axes
         for d in range(3):
