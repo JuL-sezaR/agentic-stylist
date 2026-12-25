@@ -140,3 +140,9 @@ def test_no_change_stops_and_bad_replies_count_as_no_progress(steps, reason, rou
 
     assert value == 0 and trace["stop_reason"] == reason and len(trace["rounds"]) == rounds
     assert trace["valid"] == (reason == "planner_done")
+
+
+def test_an_unreadable_reply_changes_the_next_prompt():
+    _, _, seen = run([{"valid": False, "error": "bad"}] * 2, fake_critic({0: -1.0}))
+
+    assert "could not be read" in seen[1][1][0]  # else temperature 0 repeats the same reply
