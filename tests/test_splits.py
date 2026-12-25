@@ -54,17 +54,18 @@ def test_magicbrush_split_rejects_images_shared_between_dev_and_test():
         split_magicbrush([("1", 1)], [("1", 1)], seed=1, n_dev=1, n_test=1)
 
 
-def test_unsplash_split_picks_disjoint_colour_photos_with_instructions():
-    photos = pd.DataFrame(
-        {
-            "photo_id": [f"p{n}" for n in range(20)],
-            "photographer_username": ["one"] * 8 + [f"other{n}" for n in range(12)],
-        }
-    )
+def test_unsplash_split_references_share_a_look_and_requests_show_their_subject():
+    described = {f"p{n}": "sunset over hills" for n in range(8)}  # reference candidates
+    described |= {f"p{n}": "blue sky over a field" for n in range(8, 13)}
+    described |= {f"p{n}": "parked cars" for n in range(13, 18)}
+    described |= {"grey": "grayscale sky", "hidden": "a man reading"}
+    photos = pd.DataFrame(described.items(), columns=["photo_id", "ai_description"])
+    tags = {f"p{n}": ["sunset"] for n in range(8)}
+    tags |= {f"p{n}": ["sky"] for n in range(8, 13)} | {f"p{n}": ["car"] for n in range(13, 18)}
+    tags |= {"grey": ["sky"], "hidden": ["car"]}
     keywords = pd.DataFrame(
-        [(f"p{n}", "sky", 95.0) for n in range(8, 14)]
-        + [(f"p{n}", "car", 95.0) for n in range(14, 20)]
-        + [("p14", "black and white", 40.0), ("p8", "car", 10.0)],
+        [(photo, word, 95.0) for photo, words in tags.items() for word in words]
+        + [("p0", "sky", 95.0), ("p8", "car", 10.0)],
         columns=["photo_id", "keyword", "ai_service_1_confidence"],
     )
 
@@ -72,16 +73,17 @@ def test_unsplash_split_picks_disjoint_colour_photos_with_instructions():
         photos,
         keywords,
         {"sky": "bluer sky", "car": "red car"},
+        look="sunset",
         seed=1,
-        per_subject=3,
-        n_refs=5,
+        per_subject=5,
+        n_refs=6,
     )
 
-    requests = [item["photo_id"] for item in split["requests"]]
-    assert len(set(requests)) == 6
-    assert "p14" not in requests
-    assert {item["instruction"] for item in split["requests"]} == {"bluer sky", "red car"}
-    assert len(set(split["references"])) == 5
+    requests = {item["photo_id"]: item["instruction"] for item in split["requests"]}
+    assert requests == {f"p{n}": "bluer sky" for n in range(8, 13)} | {
+        f"p{n}": "red car" for n in range(13, 18)
+    }
+    assert len(set(split["references"])) == 6
     assert set(split["references"]) <= {f"p{n}" for n in range(8)}
 
 

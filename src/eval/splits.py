@@ -60,34 +60,29 @@ def split_unsplash(
     keywords: pd.DataFrame,
     instructions: Mapping[str, str],
     *,
+    look: str,
     seed: int,
     per_subject: int,
     n_refs: int,
 ) -> dict:
-    """Pick reference photos from one photographer (one consistent look) and, for each subject
-    keyword in `instructions`, `per_subject` other photos to edit with that instruction."""
+    """Pick reference photos that share a look (the `look` keyword) and, for each subject keyword
+    in `instructions`, `per_subject` other photos whose description names that subject."""
     rng = random.Random(seed)
-    # colour instructions make no sense on black-and-white photos
-    grey = set(keywords.loc[keywords.keyword == "black and white", "photo_id"])
-    colour = photos[~photos.photo_id.isin(grey)]
-
-    counts = colour.photographer_username.value_counts()
-    photographer = rng.choice(sorted(counts[counts >= n_refs].index))
-    own = colour.photographer_username == photographer
-    references = rng.sample(sorted(colour.photo_id[own]), n_refs)
-
-    taken: set[str] = set()
-    requests = []
-    others = set(colour.photo_id[~own])
     sure = keywords[keywords.ai_service_1_confidence >= MIN_KEYWORD_CONFIDENCE]
+    description = photos.set_index("photo_id").ai_description.fillna("").str.lower()
+    # colour instructions make no sense on black-and-white photos
+    grey = set(keywords.photo_id[keywords.keyword == "black and white"])
+    grey |= set(description.index[description.str.contains("grayscale")])
+
+    references = rng.sample(sorted(set(sure.photo_id[sure.keyword == look]) - grey), n_refs)
+
+    # a photo that already has the reference look would not test the style transfer
+    taken = grey | set(keywords.photo_id[keywords.keyword == look])
+    requests = []
     for subject, instruction in instructions.items():
-        candidates = sorted((set(sure.photo_id[sure.keyword == subject]) & others) - taken)
+        named = description.index[description.str.contains(rf"\b{subject}s?\b")]
+        candidates = sorted((set(sure.photo_id[sure.keyword == subject]) & set(named)) - taken)
         for photo_id in rng.sample(candidates, per_subject):
             taken.add(photo_id)
             requests.append({"photo_id": photo_id, "subject": subject, "instruction": instruction})
-    return {
-        "seed": seed,
-        "reference_photographer": photographer,
-        "references": references,
-        "requests": requests,
-    }
+    return {"seed": seed, "reference_look": look, "references": references, "requests": requests}

@@ -17,6 +17,7 @@ from eval.splits import split_fivek, split_magicbrush, split_unsplash
 ROOT = Path(__file__).resolve().parents[1]
 DATA, SPLITS = ROOT / "data", ROOT / "splits"
 SEED = 42
+LOOK = "sunset"  # keyword shared by the Unsplash reference photos
 INSTRUCTIONS = {
     "sky": "make the sky a deeper blue",
     "water": "make the water a richer turquoise",
@@ -54,9 +55,11 @@ def main() -> None:
     save("fivek.json", split_fivek(ids, seed=SEED, n_dev=50, n_test=200, n_refs=10))
     keys = magicbrush_keys("dev"), magicbrush_keys("test")
     save("magicbrush.json", split_magicbrush(*keys, seed=SEED, n_dev=50, n_test=150))
-    photos = unsplash_table("photos", ["photo_id", "photographer_username"])
+    photos = unsplash_table("photos", ["photo_id", "ai_description"])
     keywords = unsplash_table("keywords", ["photo_id", "keyword", "ai_service_1_confidence"])
-    split = split_unsplash(photos, keywords, INSTRUCTIONS, seed=SEED, per_subject=5, n_refs=10)
+    split = split_unsplash(
+        photos, keywords, INSTRUCTIONS, look=LOOK, seed=SEED, per_subject=5, n_refs=10
+    )
     save("unsplash.json", split)
 
 

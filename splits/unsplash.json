@@ -1,166 +1,166 @@
 {
  "seed": 42,
- "reference_photographer": "timbmyung",
+ "reference_look": "sunset",
  "references": [
-  "3RsalqVN150",
-  "-r-YJ-6rhxQ",
-  "9wI6CkCtL7c",
-  "wcL2JgX-s4c",
-  "V19Au12dmhQ",
-  "ApIsKDsIJdo",
-  "oBOmrDq-dSg",
-  "4DHJLXbHaj8",
-  "9dvvpHhMQOQ",
-  "mOO7rgck9tw"
+  "9ddt4FwYb-k",
+  "0gf57cIqNmc",
+  "R_sDZDJ5I18",
+  "O1Y6oFmfJcI",
+  "LXw-Dg0H4is",
+  "CnozRcIMAlU",
+  "8i_ZhmLdgpU",
+  "sGj7xKpukpQ",
+  "6fPM3O_QM6s",
+  "wF83jEn6ZKA"
  ],
  "requests": [
   {
-   "photo_id": "1tDn0aP1UJc",
+   "photo_id": "Xlw19fcDaFQ",
    "subject": "sky",
    "instruction": "make the sky a deeper blue"
   },
   {
-   "photo_id": "1kqqPKhn0a4",
+   "photo_id": "1t9gG2go2wA",
    "subject": "sky",
    "instruction": "make the sky a deeper blue"
   },
   {
-   "photo_id": "8xtJFOxGJhw",
+   "photo_id": "0JVpOQY3AoA",
    "subject": "sky",
    "instruction": "make the sky a deeper blue"
   },
   {
-   "photo_id": "M1x9XL-KDPA",
+   "photo_id": "5gg45OHX_-E",
    "subject": "sky",
    "instruction": "make the sky a deeper blue"
   },
   {
-   "photo_id": "Nj2xtmIVgd8",
+   "photo_id": "E9aetBe2w40",
    "subject": "sky",
    "instruction": "make the sky a deeper blue"
   },
   {
-   "photo_id": "bhCdwWNmXw8",
+   "photo_id": "Ho57j-bAjoQ",
    "subject": "water",
    "instruction": "make the water a richer turquoise"
   },
   {
-   "photo_id": "jUABxtsZRto",
+   "photo_id": "c6miNI_WdZ4",
    "subject": "water",
    "instruction": "make the water a richer turquoise"
   },
   {
-   "photo_id": "10bkwLQmdg8",
+   "photo_id": "jeZXVb3JHgc",
    "subject": "water",
    "instruction": "make the water a richer turquoise"
   },
   {
-   "photo_id": "fzsUz6mpvws",
+   "photo_id": "10B8fyjCf68",
    "subject": "water",
    "instruction": "make the water a richer turquoise"
   },
   {
-   "photo_id": "F3rDBnQQbQU",
+   "photo_id": "gapL9SBnhas",
    "subject": "water",
    "instruction": "make the water a richer turquoise"
   },
   {
-   "photo_id": "kEWgZCXhMYs",
+   "photo_id": "KjKrSyvQuBE",
    "subject": "flower",
    "instruction": "make the flowers more vivid"
   },
   {
-   "photo_id": "gBj3ALJ2uUE",
+   "photo_id": "tyNFhbgnKLY",
    "subject": "flower",
    "instruction": "make the flowers more vivid"
   },
   {
-   "photo_id": "jKroy1wvrW4",
+   "photo_id": "hQiCB5ZqaGc",
    "subject": "flower",
    "instruction": "make the flowers more vivid"
   },
   {
-   "photo_id": "Zwp8zDWO-CI",
+   "photo_id": "MtRmdlbKYVA",
    "subject": "flower",
    "instruction": "make the flowers more vivid"
   },
   {
-   "photo_id": "Rq9X_ZYvBkM",
+   "photo_id": "kIX8jtmvzQo",
    "subject": "flower",
    "instruction": "make the flowers more vivid"
   },
   {
-   "photo_id": "N-pFzUB8fGs",
+   "photo_id": "SmK_abMCC8Q",
    "subject": "tree",
    "instruction": "give the trees warm autumn colours"
   },
   {
-   "photo_id": "klzBR5evrPo",
+   "photo_id": "-pyAqezoOn0",
    "subject": "tree",
    "instruction": "give the trees warm autumn colours"
   },
   {
-   "photo_id": "SiGLS87Lk_s",
+   "photo_id": "G85VuTpw6jg",
    "subject": "tree",
    "instruction": "give the trees warm autumn colours"
   },
   {
-   "photo_id": "-t-Q-E2s3mI",
+   "photo_id": "j1PN6JKCDvY",
    "subject": "tree",
    "instruction": "give the trees warm autumn colours"
   },
   {
-   "photo_id": "GJ8ZQV7eGmU",
+   "photo_id": "_6iV1AJZ53s",
    "subject": "tree",
    "instruction": "give the trees warm autumn colours"
   },
   {
-   "photo_id": "xGQdUzyNje0",
+   "photo_id": "KrTerTmrPF0",
    "subject": "building",
    "instruction": "give the building a warm golden-hour glow"
   },
   {
-   "photo_id": "ZzqM2YmqZ-o",
+   "photo_id": "CJ2CueGZRgo",
    "subject": "building",
    "instruction": "give the building a warm golden-hour glow"
   },
   {
-   "photo_id": "SkkIFA-hOjY",
+   "photo_id": "FuyPISQczTA",
    "subject": "building",
    "instruction": "give the building a warm golden-hour glow"
   },
   {
-   "photo_id": "OIoDCgocMqM",
+   "photo_id": "wP8BUjhdm2s",
    "subject": "building",
    "instruction": "give the building a warm golden-hour glow"
   },
   {
-   "photo_id": "DBtgQI-9XdM",
+   "photo_id": "P797hAotFeA",
    "subject": "building",
    "instruction": "give the building a warm golden-hour glow"
   },
   {
-   "photo_id": "OCOvlHu_AvU",
+   "photo_id": "84JNi-0BkAQ",
    "subject": "car",
    "instruction": "make the car bright red"
   },
   {
-   "photo_id": "aFAzJ6IKE_M",
+   "photo_id": "65SjWi7gTao",
    "subject": "car",
    "instruction": "make the car bright red"
   },
   {
-   "photo_id": "9Y_b6ujUSZM",
+   "photo_id": "TrlHGvVLtbA",
    "subject": "car",
    "instruction": "make the car bright red"
   },
   {
-   "photo_id": "8sbwihARadA",
+   "photo_id": "TUpGrkNEcx0",
    "subject": "car",
    "instruction": "make the car bright red"
   },
   {
-   "photo_id": "grRT72ox7Q8",
+   "photo_id": "kZuLR2H-CCs",
    "subject": "car",
    "instruction": "make the car bright red"
   }
