@@ -8,6 +8,7 @@ Safe to re-run. Pairs that cannot be read or aligned are listed in srgb/skipped.
 """
 
 import argparse
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -27,7 +28,7 @@ def attempt(image_id: str) -> str | None:
     cv2.setNumThreads(1)  # the processes are the parallelism
     try:
         fivek.convert_pair(image_id, SOURCE, OUT)
-    except (OSError, ValueError, rawpy.LibRawError, cv2.error) as error:
+    except (OSError, ValueError, zlib.error, rawpy.LibRawError, cv2.error) as error:
         return f"{type(error).__name__}: {error}"
     return None
 

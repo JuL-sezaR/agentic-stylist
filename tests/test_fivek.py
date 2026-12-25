@@ -2,6 +2,7 @@ import struct
 
 import numpy as np
 import pytest
+import tifffile
 from PIL import Image
 
 from eval import fivek
@@ -72,12 +73,40 @@ def test_to_srgb_applies_curve_matrix_and_white_adaptation():
     assert np.ptp(result[0, 2]) <= 1  # a grey stays grey: D50 white maps to D65 white
 
 
+def write_pair(source):
+    """Two TIFF-structured files laid out like the downloads: the DNG keeps its data in a SubIFD."""
+    pixels = np.zeros((64, 64, 3), np.uint8)
+    for folder in ("dng", "expert_c"):
+        (source / folder).mkdir(parents=True)
+    with tifffile.TiffWriter(source / "dng" / "a1.dng") as dng:
+        dng.write(pixels[:8, :8], subifds=1)
+        dng.write(pixels)
+    tifffile.imwrite(source / "expert_c" / "a1.tif", pixels)
+
+
+@pytest.mark.parametrize("name", ["dng/a1.dng", "expert_c/a1.tif"])
+def test_convert_pair_refuses_a_half_downloaded_file(tmp_path, monkeypatch, name):
+    photo = np.zeros((900, 1200, 3), np.uint8)
+    monkeypatch.setattr(fivek, "render_dng", lambda path: photo)  # LibRaw would not complain
+    monkeypatch.setattr(fivek, "read_expert", lambda path: photo)
+    monkeypatch.setattr(fivek, "align", lambda render, expert: render)
+    write_pair(tmp_path / "source")
+    path = tmp_path / "source" / name
+    path.write_bytes(path.read_bytes()[:-1000])
+
+    with pytest.raises(ValueError, match="incomplete"):
+        fivek.convert_pair("a1", tmp_path / "source", tmp_path)
+
+    assert not fivek.is_done("a1", tmp_path)
+
+
 def test_convert_pair_writes_the_three_images_and_is_then_done(tmp_path, monkeypatch):
     rng = np.random.default_rng(0)
     photo = rng.integers(0, 256, (90, 120, 3), dtype=np.uint8).repeat(10, 0).repeat(10, 1)
     monkeypatch.setattr(fivek, "render_dng", lambda path: photo)
     monkeypatch.setattr(fivek, "read_expert", lambda path: photo[10:810, 20:1044])
     monkeypatch.setattr(fivek, "align", lambda render, expert: render[10:810, 20:1044])
+    write_pair(tmp_path / "source")
 
     assert not fivek.is_done("a1", tmp_path)
     fivek.convert_pair("a1", tmp_path / "source", tmp_path)

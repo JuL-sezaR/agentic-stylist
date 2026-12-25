@@ -41,6 +41,21 @@ SRGB_FROM_XYZ_D65 = np.array(
 )
 
 
+def require_whole(path: Path) -> None:
+    """Raise if the file is shorter than the image data its TIFF tags point to.
+
+    LibRaw decodes a half-downloaded DNG without complaint and fills the rest with black.
+    """
+    with tifffile.TiffFile(path) as tiff:
+        pages, ends = list(tiff.pages), [0]
+        while pages:
+            page = pages.pop()
+            pages += page.pages or []  # a DNG keeps the raw data in a SubIFD
+            ends += map(sum, zip(page.dataoffsets, page.databytecounts))
+    if not 0 < max(ends) <= path.stat().st_size:
+        raise ValueError(f"{path.name} is incomplete: download it again")
+
+
 def render_dng(path: Path) -> np.ndarray:
     with rawpy.imread(str(path)) as raw:
         return raw.postprocess(**RENDER)
@@ -111,8 +126,10 @@ def _save(image: np.ndarray, path: Path, **options: int) -> None:
 
 def convert_pair(image_id: str, source: Path, out: Path) -> None:
     """Write input and expert_c (512 px) and the full-size input. Raises if it cannot."""
-    render = render_dng(source / "dng" / f"{image_id}.dng")
-    expert = read_expert(source / "expert_c" / f"{image_id}.tif")
+    dng, tiff = source / "dng" / f"{image_id}.dng", source / "expert_c" / f"{image_id}.tif"
+    require_whole(dng)
+    require_whole(tiff)
+    render, expert = render_dng(dng), read_expert(tiff)
     aligned = align(render, expert)
     size = fit_size(expert.shape, SMALL_EDGE)
     paths = output_paths(image_id, out)
