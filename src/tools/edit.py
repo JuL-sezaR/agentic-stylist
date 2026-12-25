@@ -19,6 +19,10 @@ STEPS, TEXT_GUIDANCE, IMAGE_GUIDANCE = 20, 7.5, 1.5
 FEATHER = 0.01  # soft rim inside the mask, as a fraction of the long side
 
 
+class EditRefused(RuntimeError):
+    """The safety checker blanked the editor's output."""
+
+
 @functools.cache
 def _pipeline():
     import torch
@@ -46,7 +50,7 @@ def magicbrush_edit(image: np.ndarray, instruction: str, seed: int) -> np.ndarra
         generator=torch.Generator("cpu").manual_seed(seed),
     )
     if output.nsfw_content_detected and output.nsfw_content_detected[0]:
-        raise RuntimeError("the safety checker refused this edit")
+        raise EditRefused("the safety checker refused this edit")
     return np.array(output.images[0].convert("RGB"))
 
 
