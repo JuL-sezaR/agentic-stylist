@@ -4,11 +4,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
+import cv2
 import numpy as np
 from pydantic import BaseModel, Field, ValidationError
 
 from agent import vlm
-from agent.b2 import small_copy
+from agent.b2 import LONG_EDGE, small_copy
 from agent.issues import INSTRUCTION_ISSUES
 from eval.instruction import leakage, text_score
 from tools.edit import EditRefused, local_edit
@@ -25,6 +26,20 @@ class EditVerdict(BaseModel):  # the model writes the fields in this order: look
     issues: list[Literal[tuple(INSTRUCTION_ISSUES)]] = Field(max_length=3)
     target: str
     instruction_done: int = Field(ge=1, le=5)
+
+
+def crop_around(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """The mask's bounding box with a margin, enlarged to what the model sees. On whole photos the
+    judge said a ball had turned blue when only a speck beside it had."""
+    rows, columns = np.where(mask.any(axis=1))[0], np.where(mask.any(axis=0))[0]
+    down, across = (rows[-1] - rows[0]) // 5, (columns[-1] - columns[0]) // 5
+    part = image[
+        max(rows[0] - down, 0) : rows[-1] + down + 1,
+        max(columns[0] - across, 0) : columns[-1] + across + 1,
+    ]
+    scale = LONG_EDGE / max(part.shape[:2])
+    size = (max(1, round(part.shape[1] * scale)), max(1, round(part.shape[0] * scale)))
+    return cv2.resize(part, size, interpolation=cv2.INTER_CUBIC)
 
 
 def judge_edit(
@@ -46,7 +61,7 @@ def edit_loop(
     *,
     ground_fn: Callable = ground,  # (image, phrase, grow=) -> bool mask
     edit_fn: Callable = local_edit,  # (image, instruction, mask, seed=) -> image
-    judge_fn: Callable | None = None,  # (original, result) -> verdict
+    judge_fn: Callable | None = None,  # (original crop, result crop) -> verdict
     score_fn: Callable | None = None,  # (image, mask, text) -> float, for the trace
     attempts: int = ATTEMPTS,
 ) -> tuple[np.ndarray, dict]:
@@ -67,7 +82,7 @@ def edit_loop(
         except EditRefused as error:
             entry["decision"] = str(error)
             continue
-        verdict = judge_fn(image, result)
+        verdict = judge_fn(crop_around(image, mask), crop_around(result, mask))
         calls += 1
         entry |= {"mask_share": float(mask.mean()), "leakage": leakage(image, result, mask)}
         entry["judge"] = verdict

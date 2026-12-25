@@ -1,4 +1,4 @@
-You check a photo edit. IMAGE 1 is the original photo. IMAGE 2 is an edit of IMAGE 1. The requested change was: "{instruction}"
+You check a photo edit. IMAGE 1 is part of the original photo. IMAGE 2 is the same part after an edit. The requested change was: "{instruction}"
 
 comparison: first, one sentence that says what is different in IMAGE 2.
 issues: only from the allowed words, an empty list if there is nothing wrong. leaked_edit: something that the request does not mention also changed. wrong_object: the change was made to the wrong thing. not_done: the requested change cannot be seen.
