@@ -30,7 +30,7 @@ class Config(BaseModel):
     system: Literal["b0", "b1", "b1_low", "b2", "grid", "agent"]
     split: Literal["dev", "test"] = "dev"
     k: int = Field(default=5, ge=1, le=10)  # reference photos per image
-    base_alpha: float = Field(default=0.0, ge=0, le=1)  # agent: tone_match before the loop
+    start: dict[str, str | float] | None = None  # agent: a tool call the loop begins from
     steer: bool = False  # agent: slider directions from the measured numbers
 
 
@@ -141,8 +141,8 @@ def run_experiment(
     """
     ids = split_ids(splits, config.split, allow_test)[:limit]
     options = {}
-    if config.base_alpha or config.steer:
-        options = {"base_alpha": config.base_alpha, "steered": config.steer}
+    if config.start or config.steer:
+        options = {"start": config.start, "steered": config.steer}
     system = system_for(config.system, cache_dir, **options)
     name = run_name(config, limit)
     folder, trace_folder = out / name, traces / name

@@ -48,3 +48,8 @@ def accepts(verdict: dict | None) -> bool:
     if not verdict or not verdict["valid"]:
         return True
     return verdict["style_match"] >= MIN_STYLE and verdict["naturalness"] >= MIN_NATURAL
+
+
+def damaged(verdict: dict | None) -> bool:
+    """The judge's lowest naturalness: such a result is never kept."""
+    return bool(verdict and verdict["valid"] and verdict["naturalness"] == 1)

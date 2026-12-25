@@ -1,5 +1,0 @@
-name: agent_tone
-system: agent
-split: dev
-k: 5
-base_alpha: 0.25

@@ -164,7 +164,7 @@ def run_from(start, steps, critic):
 def test_an_eligible_starting_image_is_the_first_state_and_is_kept_unless_beaten():
     value, trace = run_from(1, [step(1), step(2)], fake_critic({1: -0.5, 2: -0.9, 3: -0.7}))
 
-    assert value == 1 and trace["returned_round"] == 0 and trace["started_from"] == "base"
+    assert value == 1 and trace["returned_round"] == 0 and trace["started_from"] == "start"
     assert trace["start"]["score"] == -0.5
 
 
@@ -172,3 +172,12 @@ def test_a_starting_image_over_a_limit_is_dropped_for_the_input():
     value, trace = run_from(1, [], fake_critic({0: 0.0, 1: 0.5}, matched={0}, ineligible={1}))
 
     assert value == 0 and trace["started_from"] == "input"
+
+
+def test_a_result_the_judge_finds_badly_damaged_never_becomes_best():
+    verdict = {"valid": True, "style_match": 5, "naturalness": 1, "issues": [], "suggested_fix": ""}
+
+    value, trace, _ = run([step(1)] * 4, fake_critic({0: -1.0, 1: -0.1, 2: -0.1}), verdict=verdict)
+
+    assert value == 0 and trace["returned_round"] == 0
+    assert trace["rounds"][0]["decision"].startswith("rejected, the judge")
