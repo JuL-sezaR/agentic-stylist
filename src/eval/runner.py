@@ -165,6 +165,14 @@ def run_experiment(
     system = system_for(config.system, cache_dir, **options)
     name = run_name(config, limit)
     folder, trace_folder = out / name, traces / name
+    existing = folder / "metrics.csv"
+    if existing.is_file():
+        existing_rows = len(pd.read_csv(existing))
+        if existing_rows > len(ids):
+            raise ValueError(
+                f"refusing to overwrite {existing} ({existing_rows} rows) with a shorter run "
+                f"({len(ids)} rows); use --limit or --out"
+            )
     for made in (folder / "outputs", trace_folder):
         made.mkdir(parents=True, exist_ok=True)
 

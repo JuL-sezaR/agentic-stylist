@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from agent import instruct as instruction_path
 from agent import vlm
@@ -28,7 +28,13 @@ def ask_route(
 ) -> dict:
     references = "They also gave reference photos." if has_refs else "They gave no reference photos."
     prompt = PROMPT.read_text("utf-8").format(instruction=instruction, references=references)
-    return vlm.ask([small_copy(image, cache_dir / "images")], prompt, Route, cache_dir=cache_dir)
+    return vlm.ask(
+        [small_copy(image, cache_dir / "images")],
+        prompt,
+        Route,
+        cache_dir=cache_dir,
+        keep_invalid=True,
+    )
 
 
 def run_style(image: np.ndarray, refs: Sequence[np.ndarray]) -> tuple[np.ndarray, dict]:
@@ -60,9 +66,13 @@ def run_request(
     instruction = (instruction or "").strip()
     if not refs and not instruction:
         raise ValueError("give reference photos, an instruction, or both")
-    mode, target = "style", ""
+    mode, target, route_calls = "style", "", 0
     if instruction:
-        answer = route(image, instruction, bool(refs))
+        route_calls = 1
+        try:
+            answer = route(image, instruction, bool(refs))
+        except (ValidationError, vlm.NoAnswer) as error:
+            raise RuntimeError(f"routing VLM reply was invalid: {error}") from error
         mode, target = answer["mode"] if refs else "instruction", answer["target"].strip()
         if mode != "style" and not target:
             raise ValueError(f"could not tell what {instruction!r} should change")
@@ -72,4 +82,9 @@ def run_request(
         result, trace["style"] = style(result, refs)
     if mode in ("instruction", "both"):
         result, trace["edit"] = instruct(result, instruction, target)
+    trace["model_calls"] = (
+        route_calls
+        + trace.get("style", {}).get("model_calls", 0)
+        + trace.get("edit", {}).get("model_calls", 0)
+    )
     return result, trace

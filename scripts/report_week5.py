@@ -39,6 +39,7 @@ ABLATIONS = {  # results folder -> the label in the tables
 }
 KS = (1, 3, 5, 10)
 SWEEP = {  # system -> (results folder of K = 5, label, also run on the whole split, colour, marker)
+    "b0": ("b0", "B0 no edit", True, "#6c757d", "x"),
     "b1": ("b1", "B1 histogram match", True, "#257de0", "o"),
     "b2": ("b2", "B2 single VLM call", False, "#f47230", "s"),
     "start_only": ("start_only", "start alone (moment match 0.25)", True, "#00b894", "^"),
@@ -99,7 +100,7 @@ def sweep_table(split: list[str], first: int, suffix: str) -> pd.DataFrame:
             for name in systems:
                 base = SWEEP[name][0]
                 folder = RESULTS / f"{base}{suffix}"
-                if k != 5:
+                if k != 5 and base != "b0":
                     folder = RESULTS / "k_sweep" / f"{base}-k{k}{suffix}"
                 table = read(folder, ids)
                 if table is None:
@@ -124,7 +125,7 @@ def plot(sweep: pd.DataFrame, first: int, split: str, path: Path) -> None:
         line = data[(data.system == name) & (data.images == first)].sort_values("k")
         if line.empty:
             continue
-        x = line.k + 0.12 * (offset - 1.5)  # so that the intervals do not sit on each other
+        x = line.k + 0.12 * (offset - (len(SWEEP) - 1) / 2)  # so that the intervals do not sit on each other
         errors = [line["mean"] - line.ci_low, line.ci_high - line["mean"]]
         axis.errorbar(x, line["mean"], yerr=errors, color=colour, marker=marker, markersize=7,
                       linewidth=2, capsize=3, label=f"{label}, first {first}")

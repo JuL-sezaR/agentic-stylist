@@ -186,3 +186,19 @@ def test_an_unreachable_server_is_not_a_reply_to_score(monkeypatch):
         vlm._chat({"model": "test"})
 
     assert not isinstance(caught.value, vlm.NoAnswer)
+
+
+def test_keep_invalid_caches_no_answer_so_re_run_makes_no_call(tmp_path, monkeypatch):
+    made = []
+
+    def empty_chat(body):
+        made.append(body)
+        raise vlm.NoAnswer("model ran out of context")
+
+    monkeypatch.setattr(vlm, "_chat", empty_chat)
+
+    for _ in range(2):
+        with pytest.raises(vlm.NoAnswer, match="ran out of context"):
+            vlm.ask([], "warm?", Answer, cache_dir=tmp_path, keep_invalid=True)
+
+    assert len(made) == 1
