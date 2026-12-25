@@ -50,3 +50,24 @@ with about 14.5 GB of VRAM free; the next one considered, UD-IQ3_XXS, is 11.7 GB
 rejected (HTTP 400).
 
 Higher-precision quantizations and a larger context were not tested.
+
+## Baselines and runner (week 2)
+
+- **References** are expert C's retouches of reference-pool photos (`srgb/expert_c/`, the first K = 5
+  ids of the split). That is the look to copy. The target's own retouch is read only after a system
+  has answered, to score it.
+- **B1** is `hist_match` at full strength (alpha 1): classic colour matching, with no tuning.
+- **B2** is one call. The model sees the photo and the first 3 references, at most 448 px on the long
+  edge, and reads Lab statistics of the photo and of all 5 references pooled. It returns 1 to 3 tool
+  calls, applied in order. Prompt: `configs/prompts/b2.txt`.
+- **An invalid B2 reply means no edit**, is counted in the `valid` column, and is cached
+  (`ask(..., keep_invalid=True)`): with temperature 0 a re-run would only repeat it.
+- **Cost columns:** `seconds` covers building the style profile and running the system, after the
+  models are loaded. `model_calls` is the number of VLM answers a system needs; `new_calls` is how
+  many of them were really requested in that run.
+- **Tool ranges** are in `src/tools/schemas.py`; the tools refuse values outside them.
+- **Critic diagnostics** (`src/eval/diagnostics.py`): style distance is the sliced Wasserstein-1
+  distance in Lab over 64 fixed random directions (20480 pixels each side); content change is LPIPS
+  and the SSIM of Sobel edge maps of lightness against the input; clipping counts only pixels that
+  are at 0 or 255 in the result and were not in the input, because the rendered inputs already clip
+  about 1%.
