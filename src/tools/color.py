@@ -19,6 +19,17 @@ def _from_lab(lab: np.ndarray) -> np.ndarray:
     return np.rint(np.clip(rgb, 0, 1) * 255).astype(np.uint8)
 
 
+def rank_map(channel: np.ndarray, hist: np.ndarray, limits: tuple) -> tuple:
+    """(distinct values, their index in `channel`, where each goes so the histogram becomes `hist`)."""
+    values, index, counts = np.unique(channel, return_inverse=True, return_counts=True)
+    quantiles = (np.cumsum(counts) - counts / 2) / counts.sum()  # mid-rank of equal values
+    cdf = np.concatenate([[0], np.cumsum(hist)])
+    mapped = np.interp(quantiles, cdf, np.linspace(*limits, BINS + 1))
+    if channel.std() < FLAT:  # ranking its noise would paint blotches
+        mapped = np.full_like(mapped, hist @ np.linspace(*limits, 2 * BINS + 1)[1::2])
+    return values, index, mapped
+
+
 def hist_match(image: np.ndarray, profile: StyleProfile, alpha: float = 1.0) -> np.ndarray:
     """Match each Lab channel's histogram to the pooled references'."""
     HistMatch(tool="hist_match", alpha=alpha)
@@ -28,15 +39,12 @@ def hist_match(image: np.ndarray, profile: StyleProfile, alpha: float = 1.0) -> 
     source = to_lab(image)
     matched = np.empty_like(source)
     flat = source.std(axis=(0, 1)) < FLAT
-    for channel, (low, high) in enumerate(LAB_RANGES):
-        if flat[channel]:  # ranking its noise would paint blotches
+    for channel, limits in enumerate(LAB_RANGES):
+        if flat[channel]:  # the exact reference mean, not the mean of its binned histogram
             matched[..., channel] = profile.mean[channel]
             continue
-        _, index, counts = np.unique(source[..., channel], return_inverse=True, return_counts=True)
-        quantiles = (np.cumsum(counts) - counts / 2) / counts.sum()  # mid-rank of equal values
-        cdf = np.concatenate([[0], np.cumsum(profile.hist[channel])])
-        values = np.interp(quantiles, cdf, np.linspace(low, high, BINS + 1))
-        matched[..., channel] = values[index].reshape(source.shape[:2])
+        _, index, mapped = rank_map(source[..., channel], profile.hist[channel], limits)
+        matched[..., channel] = mapped[index].reshape(source.shape[:2])
     return _from_lab(source + alpha * (matched - source))
 
 
