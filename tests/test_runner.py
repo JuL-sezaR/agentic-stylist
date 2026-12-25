@@ -205,5 +205,6 @@ def test_an_override_renames_the_run_and_is_validated():
 
     assert (changed.name, changed.k, changed.split, changed.first) == ("b1-k3-test", 3, "test", None)
     assert runner.override(config, k=None) == config
+    assert runner.override(config, k=5, split="dev").name == "b1"  # nothing differs
     with pytest.raises(ValidationError):
         runner.override(config, k=11)

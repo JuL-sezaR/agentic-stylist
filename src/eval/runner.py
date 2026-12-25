@@ -45,8 +45,8 @@ def load_config(path: Path) -> Config:
 def override(config: Config, **changes) -> Config:
     """A validated copy with the changes that are not None; another k or split gets its own name."""
     changes = {key: value for key, value in changes.items() if value is not None}
-    suffix = f"-k{changes['k']}" if "k" in changes else ""
-    suffix += f"-{changes['split']}" if "split" in changes else ""
+    suffix = f"-k{changes['k']}" if changes.get("k", config.k) != config.k else ""
+    suffix += f"-{changes['split']}" if changes.get("split", config.split) != config.split else ""
     return Config.model_validate(config.model_dump() | changes | {"name": config.name + suffix})
 
 
