@@ -2,16 +2,21 @@
 
 import base64
 import hashlib
+import io
 import json
 import os
+import tempfile
+import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
 
+from PIL import Image
 from pydantic import BaseModel
 
 MODEL = "qwen3.5:9b"  # check: docs/decisions.md
-OLLAMA_URL = "http://localhost:11434/api/chat"
+_DEFAULT_OLLAMA_URL = "http://localhost:11434/api/chat"
+OLLAMA_URL = _DEFAULT_OLLAMA_URL
 # presence_penalty: the model file sets 1.5; 0 did better on B2 (docs/decisions.md)
 OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192, "presence_penalty": 0}
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "vlm"
@@ -19,17 +24,64 @@ real_calls = 0  # requests this process sent to the model; cache hits do not cou
 tokens = {"prompt": 0, "output": 0}  # of those requests, as Ollama counts them
 
 
+class NoAnswer(RuntimeError):
+    """The model replied, but with nothing usable. Callers score this; an unreachable server is
+    a plain RuntimeError and stops the run."""
+
+
+def _chat_url() -> str:
+    """Resolve Ollama chat endpoint, honoring OLLAMA_HOST unless OLLAMA_URL is overridden."""
+    if OLLAMA_URL != _DEFAULT_OLLAMA_URL:
+        return OLLAMA_URL
+    host = os.environ.get("OLLAMA_HOST", "").strip()
+    if not host:
+        return OLLAMA_URL
+    if not host.startswith(("http://", "https://")):
+        host = f"http://{host}"
+    return f"{host.rstrip('/')}/api/chat"
+
+
+def _load_image_bytes(image: str | Path, max_image_side: int | None) -> bytes:
+    raw = Path(image).read_bytes()
+    if max_image_side is None:
+        return raw
+    if max_image_side <= 0:
+        raise ValueError(f"max_image_side must be positive, got {max_image_side}")
+    with Image.open(io.BytesIO(raw)) as img:
+        if max(img.size) <= max_image_side:
+            return raw
+        resized = img.copy()
+        resized.thumbnail((max_image_side, max_image_side), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        resized.save(buf, format="PNG")
+        return buf.getvalue()
+
+
 def _chat(body: dict) -> str:
+    url = _chat_url()
     request = urllib.request.Request(
-        OLLAMA_URL, json.dumps(body).encode(), {"Content-Type": "application/json"}
+        url, json.dumps(body).encode(), {"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(request, timeout=600) as response:
-        reply = json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=600) as response:
+            reply = json.load(response)
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            f"Could not reach Ollama at {url}. Is `ollama serve` running? ({exc})"
+        ) from exc
     tokens["prompt"] += reply.get("prompt_eval_count", 0)
     tokens["output"] += reply.get("eval_count", 0)
+
     if reply.get("done_reason") == "length":  # else it surfaces as a baffling JSON error
-        raise RuntimeError(f"{body['model']} ran out of context before finishing its answer")
-    return reply["message"]["content"]
+        raise NoAnswer(f"{body['model']} ran out of context before finishing its answer")
+
+    message = reply.get("message") or {}
+    content = message.get("content") or ""
+    if not content.strip():
+        thinking = message.get("thinking")
+        extra = " (model returned thinking tokens only)" if thinking else ""
+        raise NoAnswer(f"{body['model']} returned an empty response{extra}")
+    return content
 
 
 def ask(
@@ -40,6 +92,7 @@ def ask(
     model: str = MODEL,
     cache_dir: Path = CACHE_DIR,
     keep_invalid: bool = False,
+    max_image_side: int | None = None,
 ) -> dict:
     """Return the model's JSON answer, validated against `schema`.
 
@@ -48,7 +101,7 @@ def ask(
     failure (B2) must see it again on a re-run without a new call.
     """
     global real_calls
-    blobs = [Path(image).read_bytes() for image in images]
+    blobs = [_load_image_bytes(image, max_image_side) for image in images]
     shape = schema.model_json_schema()
     text = f"{prompt}\n\nAnswer with JSON that follows this schema:\n{json.dumps(shape)}"
     body = {
@@ -60,6 +113,8 @@ def ask(
         "stream": False,
     }
     key_parts = [body, [hashlib.sha256(blob).hexdigest() for blob in blobs]]
+    if max_image_side is not None:
+        key_parts.append({"max_image_side": max_image_side})
     key = hashlib.sha256(json.dumps(key_parts, sort_keys=True).encode()).hexdigest()
     cached = cache_dir / f"{key}.json"
     if cached.exists():
@@ -72,7 +127,21 @@ def ask(
         schema.model_validate_json(content)
 
     cache_dir.mkdir(parents=True, exist_ok=True)
-    partial = cached.with_suffix(f".{os.getpid()}.tmp")
-    partial.write_text(content, "utf-8")
-    partial.replace(cached)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=cache_dir,
+            prefix=f".{key}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            handle.write(content)
+            tmp_path = Path(handle.name)
+        tmp_path.replace(cached)
+    except Exception:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
     return schema.model_validate_json(content).model_dump()

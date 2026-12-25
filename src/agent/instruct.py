@@ -56,7 +56,7 @@ def judge_edit(
     prompt = PROMPT.read_text("utf-8").format(instruction=instruction)
     try:
         verdict = vlm.ask(paths, prompt, EditVerdict, cache_dir=cache_dir, keep_invalid=True)
-    except (ValidationError, RuntimeError) as error:  # RuntimeError: cut off at the context limit
+    except (ValidationError, vlm.NoAnswer) as error:  # NoAnswer: cut off, or empty
         return {"valid": False, "error": f"{type(error).__name__}: {error}"}
     return {"valid": True, **verdict}
 

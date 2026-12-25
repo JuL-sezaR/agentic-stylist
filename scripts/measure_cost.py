@@ -27,7 +27,7 @@ GB = 1024**3
 
 
 def ollama_vram_gb() -> float:
-    with urllib.request.urlopen(vlm.OLLAMA_URL.replace("/api/chat", "/api/ps"), timeout=30) as reply:
+    with urllib.request.urlopen(vlm._chat_url().replace("/api/chat", "/api/ps"), timeout=30) as reply:
         return sum(model["size_vram"] for model in json.load(reply)["models"]) / GB
 
 

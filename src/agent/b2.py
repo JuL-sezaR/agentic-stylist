@@ -72,6 +72,6 @@ def run_b2(
     try:
         prompt = build_prompt(image, profile, len(shown))
         plan = vlm.ask(paths, prompt, Plan, cache_dir=cache_dir, keep_invalid=True)
-    except (ValidationError, RuntimeError) as error:  # RuntimeError: cut off at the context limit
+    except (ValidationError, vlm.NoAnswer) as error:  # NoAnswer: cut off, or empty
         return image.copy(), {"valid": False, "error": f"{type(error).__name__}: {error}"}
     return apply_calls(image, plan["calls"], profile), {"valid": True, **plan}

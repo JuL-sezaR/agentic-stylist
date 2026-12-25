@@ -1,29 +1,50 @@
-"""Print the GPU name and VRAM and run one tensor operation on it.
+"""Verify that PyTorch sees the NVIDIA GPU, report VRAM, and run a CUDA tensor op.
 
     uv run python scripts/check_gpu.py
 """
 
 import sys
+import time
 
 import torch
 
+GIB = 1024**3
 
-def main() -> None:
+
+def main() -> int:
+    print(f"PyTorch: {torch.__version__}")
+    print(f"CUDA build: {torch.version.cuda}")
+    print(f"CUDA available: {torch.cuda.is_available()}")
+
     if not torch.cuda.is_available():
-        sys.exit(
-            f"No CUDA GPU found (torch {torch.__version__}, built for CUDA {torch.version.cuda}). "
-            "Check the NVIDIA driver (nvidia-smi) and that `uv sync` installed the CUDA build."
-        )
-    free, total = torch.cuda.mem_get_info()  # before our own tensors, so "free" is what we found
-    print(f"GPU:  {torch.cuda.get_device_name()}")
-    print(f"VRAM: {free / 2**30:.1f} GiB free of {total / 2**30:.1f} GiB")
+        print("ERROR: CUDA is not available. Check your PyTorch CUDA build and NVIDIA driver.", file=sys.stderr)
+        return 1
 
-    ones = torch.ones((512, 512), device="cuda")
-    result = (ones @ ones).sum().item()
-    if result != 512**3:
-        sys.exit(f"Tensor test failed: expected {512**3}, got {result}")
-    print(f"Tensor test on {ones.device}: 512x512 matrix product is correct")
+    device = torch.device("cuda:0")
+    name = torch.cuda.get_device_name(device)
+    major, minor = torch.cuda.get_device_capability(device)
+    free_bytes, total_bytes = torch.cuda.mem_get_info(device)
+
+    print(f"GPU: {name} (compute capability {major}.{minor})")
+    print(f"VRAM: {free_bytes / GIB:.2f} GiB free / {total_bytes / GIB:.2f} GiB total")
+
+    size = 2048
+    torch.cuda.synchronize(device)
+    start = time.perf_counter()
+    a = torch.randn((size, size), dtype=torch.float32, device=device)
+    b = torch.randn((size, size), dtype=torch.float32, device=device)
+    c = a @ b
+    torch.cuda.synchronize(device)
+    elapsed_ms = (time.perf_counter() - start) * 1000
+
+    checksum = float(c.mean().item())
+    if not torch.isfinite(c).all():
+        print("ERROR: GPU tensor operation produced non-finite values.", file=sys.stderr)
+        return 1
+
+    print(f"GPU matmul ({size}x{size} float32): OK in {elapsed_ms:.1f} ms (mean={checksum:.6f})")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

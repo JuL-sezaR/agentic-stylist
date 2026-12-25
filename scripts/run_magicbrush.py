@@ -45,7 +45,7 @@ def single_pass(source: np.ndarray, text: str) -> tuple[np.ndarray, dict]:
 def agent(source: np.ndarray, text: str) -> tuple[np.ndarray, dict]:
     try:
         target = router.ask_route(source, text, False)["target"].strip()
-    except (ValidationError, RuntimeError) as error:
+    except (ValidationError, vlm.NoAnswer) as error:
         return source.copy(), {"model_calls": 1, "note": f"no target: {type(error).__name__}"}
     if not target:
         return source.copy(), {"model_calls": 1, "note": "no target named"}
