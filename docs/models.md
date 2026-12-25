@@ -11,6 +11,7 @@ Every model comes from its publisher's own repository. Add a row when you add on
 | `nvidia/segformer-b2-finetuned-ade-512-512` (revision `de01bae2`) | `segment` | Hugging Face, NVIDIA's own repo | 105 MB | NVIDIA Source Code License for SegFormer (model card: "other"); non-commercial research use |
 | `CIDAS/clipseg-rd64-refined` (revision `999e0328`) | `ground` | Hugging Face, the authors' repo | 1.2 GB | Apache 2.0 |
 | `vinesmsuic/magicbrush-jul7` (revision `d75a9f18`), InstructPix2Pix tuned on MagicBrush, with the pipeline's safety checker | `local_edit` | Hugging Face; a diffusers port of `osunlp/InstructPix2Pix-MagicBrush` by another account, linked from the official MagicBrush README | 5.4 GB | CreativeML OpenRAIL-M |
+| `facebook/dino-vits16` (revision `abe3b354`) | DINO similarity of experiment 2 | Hugging Face, Meta's own repo | 87 MB | Apache 2.0 |
 
 The AlexNet weights download on the first use of `eval.metrics.lpips`, into the torch hub cache
 (`~/.cache/torch/hub/checkpoints/`). Until then the LPIPS unit test is skipped.

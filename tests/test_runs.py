@@ -105,3 +105,12 @@ def test_a_card_shows_what_the_model_proposed_when_the_numbers_changed_it():
 
     assert "model proposed: param_edit(exposure -0.3)" in text
     assert "model proposed" not in cards(STYLE)
+
+
+def test_an_instruction_edit_is_shown_as_a_best_attempt_even_from_an_old_trace():
+    old = {"stop_reason": "accepted", "note": "returned the result of round 1", "returned_round": 1,
+           "rounds": []}
+
+    text = cards({"mode": "instruction", "instruction": "x", "edit": old})
+
+    assert "best attempt, please check" in text and "accepted" not in text

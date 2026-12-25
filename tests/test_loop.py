@@ -182,3 +182,16 @@ def test_a_result_the_judge_finds_badly_damaged_never_becomes_best():
 
     assert value == 0 and trace["returned_round"] == 0
     assert trace["rounds"][0]["decision"].startswith("rejected, the judge")
+
+
+def test_without_a_judge_only_the_planner_is_counted():
+    result, trace = run_loop(
+        PHOTO,
+        plan=lambda *args: step(1),
+        critic=fake_critic({0: -1.0, 1: 0.0}, matched={1}),
+        judge=None,
+        apply=lambda current, call: current + np.uint8(call["level"]),
+    )
+
+    assert trace["stop_reason"] == "accepted" and trace["model_calls"] == 1
+    assert trace["rounds"][0]["judge"] is None and result[0, 0, 0] == 1

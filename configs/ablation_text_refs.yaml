@@ -1,0 +1,7 @@
+name: ablation_text_refs
+system: agent
+split: dev
+k: 5
+first: 20
+start: {tool: moment_match, alpha: 0.25}
+words: true

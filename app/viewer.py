@@ -59,7 +59,9 @@ def build() -> gr.Blocks:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Look at saved runs.")
     parser.add_argument("--port", type=int, default=7860)
-    build().launch(server_port=parser.parse_args().port)
+    port = parser.parse_args().port
+    # explicit, because environment variables can change Gradio's defaults
+    build().launch(server_name="127.0.0.1", share=False, server_port=port)
 
 
 if __name__ == "__main__":

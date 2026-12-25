@@ -1,0 +1,5 @@
+system,images,seconds,vlm_calls,prompt_tokens,output_tokens,torch_peak_gb,ollama_vram_gb
+b0,5,0.019,0.000,0.000,0.000,0.000,0.000
+b1,5,0.111,0.000,0.000,0.000,0.385,0.000
+b2,5,5.202,1.000,1751.800,239.200,0.385,5.351
+agent_start_steer,5,12.476,3.200,5488.600,371.200,0.417,5.351

@@ -1,7 +1,7 @@
 """Full-resolution transfer on FiveK DEV photos: does the big output match the accepted small
 result, and is the fine detail still the original's?
 
-    uv run python scripts/check_fullres.py --run agent_start   # results/fullres/check.csv
+    uv run python scripts/check_fullres.py --run agent_start_steer --limit 12   # results/fullres/
 
 `global` fits a 3D LUT from the loop's input to its result (results/<run>/outputs). `local` runs
 local_edit on the sky (or the building) of the small photo and pastes that region only.

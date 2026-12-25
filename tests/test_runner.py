@@ -186,3 +186,25 @@ def test_the_fixed_system_applies_its_one_call_without_the_model():
     result, trace = system(image, [], profile)
 
     assert trace == {"model_calls": 0} and np.array_equal(result, moment_match(image, profile, 0.25))
+
+
+def test_first_shortens_the_split_and_keeps_the_folder_name(folders):
+    config = runner.Config(name="short", system="b0", k=2, first=2)
+
+    rows = runner.run_experiment(
+        config, splits=SPLITS, build_profile=fake_profile, measure=fake_score, **folders
+    )
+
+    assert rows.id.tolist() == DEV[:2] and (folders["out"] / "short" / "metrics.csv").is_file()
+
+
+def test_an_override_renames_the_run_and_is_validated():
+    config = runner.Config(name="b1", system="b1")
+
+    changed = runner.override(config, k=3, split="test", first=None)
+
+    assert (changed.name, changed.k, changed.split, changed.first) == ("b1-k3-test", 3, "test", None)
+    assert runner.override(config, k=None) == config
+    assert runner.override(config, k=5, split="dev").name == "b1"  # nothing differs
+    with pytest.raises(ValidationError):
+        runner.override(config, k=11)

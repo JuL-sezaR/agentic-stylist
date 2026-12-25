@@ -21,6 +21,7 @@ OLLAMA_URL = _DEFAULT_OLLAMA_URL
 OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192, "presence_penalty": 0}
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "vlm"
 real_calls = 0  # requests this process sent to the model; cache hits do not count
+tokens = {"prompt": 0, "output": 0}  # of those requests, as Ollama counts them
 
 
 class NoAnswer(RuntimeError):
@@ -68,6 +69,8 @@ def _chat(body: dict) -> str:
         raise RuntimeError(
             f"Could not reach Ollama at {url}. Is `ollama serve` running? ({exc})"
         ) from exc
+    tokens["prompt"] += reply.get("prompt_eval_count", 0)
+    tokens["output"] += reply.get("eval_count", 0)
 
     if reply.get("done_reason") == "length":  # else it surfaces as a baffling JSON error
         raise NoAnswer(f"{body['model']} ran out of context before finishing its answer")

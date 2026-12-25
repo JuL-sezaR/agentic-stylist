@@ -2,8 +2,9 @@
 
     uv run python scripts/report_dev.py      # after run_experiment.py for every config
 
-Writes results/dev_table.csv (means) and results/dev_paired.csv (per-image dE00 differences with a
-95% bootstrap interval), and prints what the agent's traces did.
+Writes results/dev_table.csv (means), results/dev_paired.csv (per-image dE00 differences with a 95%
+bootstrap interval, a Wilcoxon p and the win rate) and results/dev_stats.csv (every system and
+metric on all 50: interval, and the same comparison against B2), and prints what the traces did.
 """
 
 import json
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from eval import runner
+from eval import runner, stats
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -49,13 +50,14 @@ def tables(metrics: dict[str, pd.DataFrame], dev: list[str]) -> tuple[pd.DataFra
         for name, table in metrics.items():
             means.append({"half": half, "system": name} | table.loc[ids, COLUMNS].mean().to_dict())
         for name, other in PAIRS:
-            difference = metrics[name].delta_e00[ids] - metrics[other].delta_e00[ids]
-            row = runner.summarize(difference.rename("delta_e00").reset_index()).loc["delta_e00"]
+            ours, theirs = metrics[name].delta_e00[ids], metrics[other].delta_e00[ids]
+            row = stats.paired(ours, theirs, "delta_e00")
             paired.append(
                 {"half": half, "system": name, "against": other}
-                | {"delta_e00_difference": row["mean"], "ci_low": row.ci_low}
-                | {"ci_high": row.ci_high, "better": int((difference < 0).sum())}
-                | {"worse": int((difference > 0).sum()), "images": len(ids)}
+                | {"delta_e00_difference": row["difference"], "ci_low": row["diff_low"]}
+                | {"ci_high": row["diff_high"], "better": int((ours < theirs).sum())}
+                | {"worse": int((ours > theirs).sum()), "images": len(ids)}
+                | {"wilcoxon_p": row["wilcoxon_p"], "win_rate": row["win_rate"]}
             )
     return pd.DataFrame(means), pd.DataFrame(paired)
 
@@ -95,6 +97,8 @@ def main() -> None:
     means, paired = tables(metrics, dev)
     means.to_csv(RESULTS / "dev_table.csv", index=False, float_format="%.4f")
     paired.to_csv(RESULTS / "dev_paired.csv", index=False, float_format="%.4f")
+    per_system = stats.compare(metrics, baseline="b2")
+    per_system.to_csv(RESULTS / "dev_stats.csv", index=False, float_format="%.5g")
     print(means.round(3).to_string(index=False))
     print(paired.round(2).to_string(index=False))
     trace_facts(dev, metrics)

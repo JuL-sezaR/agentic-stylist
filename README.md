@@ -3,7 +3,7 @@
 An agent that gives a photo the look of reference images: a vision-language model plans an edit,
 tools apply it, a critic scores it, and the loop repeats until the result is good enough.
 
-**Status:** week 4, first complete version (style, instruction edits, full resolution, trace viewer). Plan and task owners: [Todo.md](Todo.md).
+**Status:** week 5, experiments and ablations on the dev set; the test splits are still untouched. Plan and task owners: [Todo.md](Todo.md).
 
 ## Setup
 
@@ -74,7 +74,8 @@ uv run python scripts/stylist.py --photo photo.jpg --ref ref1.jpg ref2.jpg
 uv run python scripts/stylist.py --photo photo.jpg --instruction "make the plate blue"
 ```
 
-Give both for "the reference look, then the edit". The result keeps the photo's full resolution and
+An instruction edit is a best attempt that nothing has verified: check it by eye. Give both for "the
+reference look, then the edit". The result keeps the photo's full resolution and
 is saved under `traces/runs/`. The first instruction edit loads the editor (about 5 GB on disk).
 Look at saved runs, without Ollama:
 
@@ -105,6 +106,57 @@ uv run python scripts/show_trace.py traces/agent_start_steer/a0222-NKIM_MG_2635.
 running.
 `run_diagnostics.py` needs B1's images, so run `configs/b1.yaml` first. The test split is frozen:
 running it needs `--allow-test`.
+
+## Week 5 runs
+
+Dev set. Ollama must be running, except for B1 and the start alone.
+
+```powershell
+foreach ($c in "no_critic","numeric_critic","vlm_critic","region_start","region_start_only","text_refs") { uv run python scripts/run_experiment.py --config configs/ablation_$c.yaml }
+```
+```powershell
+foreach ($k in 1,3,10) { foreach ($c in "b1","start_only") { uv run python scripts/run_experiment.py --config configs/$c.yaml --k $k --out results/k_sweep } }
+```
+```powershell
+foreach ($k in 1,3,10) { foreach ($c in "b2","agent_start_steer") { uv run python scripts/run_experiment.py --config configs/$c.yaml --k $k --first 20 --out results/k_sweep } }
+```
+```powershell
+uv run python scripts/report_week5.py
+```
+```powershell
+uv run python scripts/measure_cost.py
+```
+```powershell
+uv run python scripts/error_analysis.py
+```
+```powershell
+uv run python scripts/run_magicbrush.py --limit 30
+```
+```powershell
+uv run python -m nbconvert --to notebook --execute --inplace notebooks/final.ipynb
+```
+
+### Test runs (the team, after the code is frozen)
+
+Not run yet. Experiment 1 on the first 100 test ids (raise `--first` up to 200), K = 5 then the sweep:
+
+```powershell
+foreach ($c in "b0","b1","start_only","b2","agent_start_steer") { uv run python scripts/run_experiment.py --config configs/$c.yaml --split test --first 100 --allow-test }
+```
+```powershell
+foreach ($k in 1,3,10) { foreach ($c in "b1","start_only","b2","agent_start_steer") { uv run python scripts/run_experiment.py --config configs/$c.yaml --k $k --split test --first 100 --allow-test --out results/k_sweep } }
+```
+```powershell
+uv run python scripts/report_week5.py --split test --first 100
+```
+
+Experiment 2 on the 150 MagicBrush test turns:
+
+```powershell
+uv run python scripts/run_magicbrush.py --split test --allow-test
+```
+
+Experiment 3 (Unsplash, independent judge, human study) has no runner yet.
 
 ## Asking the VLM
 
@@ -157,6 +209,10 @@ GPU, which other jobs shared during the agent run; model calls are the VLM answe
 | B2, one VLM call | 16.88 (15.94 to 17.85) | 0.746 (0.711 to 0.780) | 14.59 (13.20 to 16.03) | 0.232 (0.206 to 0.258) | 4.62 | 1 |
 | **Agent** | 20.41 (19.32 to 21.50) | 0.846 (0.815 to 0.873) | 10.03 (8.86 to 11.24) | 0.124 (0.108 to 0.140) | 8.9 | 3.5 |
 
+Against B2 on the same images (ΔE00, paired): B0 -3.97 (-5.71 to -2.30), 74% of images better; B1
++1.57 (+0.67 to +2.53), 34%; agent -4.56 (-5.98 to -3.21), 82%; Wilcoxon p below 0.01 for all three
+(`results/dev_stats.csv` has every system and metric).
+
 The two fixed edits to hold the agent against. The second is the agent's own first step, so only what
 is left above it is the loop's work.
 
@@ -190,12 +246,101 @@ Kept from week 3, with the old score: its agent (ΔE00 10.42) and a control with
 - **For the team:** learning the expert's change from the references' before and after pairs may be
   what it takes. Today's setting rule forbids that, and we have not tested it.
 
-**Instruction edits** work only sometimes: of four MagicBrush dev examples one was right, one partial,
-one weak and one wrong, and the judge accepted all four. Pixels outside the mask are byte-identical.
+**Instruction edits** work only sometimes, and **the loop does not verify them**: the VLM judge cannot
+tell a good edit from a broken one (of four MagicBrush dev examples one was right, one partial, one
+weak and one wrong, and the week 4 judge accepted all four). The result is therefore always labelled
+"best attempt, please check": look at it before using it. Pixels outside the mask are byte-identical.
 **Full resolution:** on 12 photos of about 10 megapixels the result keeps the original's fine detail
 (correlation 0.98, against 0.26 for enlarging the small result).
 
 Details are in [docs/decisions.md](docs/decisions.md); per-image numbers in `results/`
-(`dev_table.csv`, `dev_paired.csv`); week 3's failures in
+(`dev_table.csv`, `dev_paired.csv`, `dev_stats.csv`); the worst cases in
+[docs/error-analysis.md](docs/error-analysis.md); week 3's failures in
 [docs/failures-week3.md](docs/failures-week3.md), the thresholds in
 [docs/thresholds.md](docs/thresholds.md).
+
+## Week 5 results (dev)
+
+**Ablations**, first 20 dev ids, K = 5, one change each against the agent in use. Means with 95%
+bootstrap intervals; `p` is a paired Wilcoxon on ΔE00; "wins" is the share of images strictly better;
+"edited" counts images where the loop returned an edit beyond its start (`results/ablation.csv`).
+
+| Removed or changed | ΔE00 ↓ | PSNR ↑ | LPIPS ↓ | wins vs B2 | ΔE00 minus full agent | p vs full | calls | edited |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| no edit (B0) | 9.67 (7.99 to 11.52) | 20.21 | 0.129 | 80% | +0.10 (-0.82 to +1.09) | 0.93 | 0 | - |
+| single pass (B2) | 16.39 (14.36 to 18.55) | 15.63 | 0.252 | - | +6.82 (+4.67 to +9.16) | <0.001 | 1 | - |
+| **full agent** (no region tool offered) | 9.57 (8.23 to 10.96) | 20.50 | 0.126 | 85% | - | - | 3.25 | 5 |
+| start alone, no loop | 9.51 (8.12 to 10.95) | 20.55 | 0.127 | 85% | -0.06 (-0.22 to +0.04) | 0.50 | 0 | - |
+| single round, no critic | 10.12 (8.55 to 11.70) | 20.17 | 0.130 | 90% | +0.55 (-0.17 to +1.26) | 0.18 | 1 | 17 |
+| numeric critic only (no judge) | 9.56 (8.19 to 10.97) | 20.55 | 0.127 | 85% | -0.02 (-0.17 to +0.11) | 0.89 | 1.75 | 4 |
+| VLM critic only (no hard limits) | 9.71 (8.29 to 11.14) | 20.36 | 0.129 | 85% | +0.14 (-0.13 to +0.46) | 0.35 | 4.40 | 3 |
+| `region_match` start alone | 9.82 (8.34 to 11.32) | 20.31 | 0.145 | 90% | +0.25 (-0.49 to +1.00) | 0.60 | 0 | - |
+| agent starting from `region_match` | 10.12 (8.45 to 11.80) | 20.23 | 0.137 | 90% | +0.55 (-0.23 to +1.41) | 0.35 | 3.65 | 10 |
+| agent without steering | 9.63 (8.24 to 11.02) | 20.48 | 0.127 | 85% | +0.05 (-0.04 to +0.19) | 0.50 | 3.65 | 2 |
+| words for reference numbers (no steering) | 9.76 (8.26 to 11.32) | 20.40 | 0.128 | 85% | +0.18 (-0.18 to +0.74) | 0.92 | 4.60 | 1 |
+
+Against B2 every other row has p < 0.001. The rows "start alone", "numeric critic only" and "agent
+without steering" differ from the full agent on only 5 of 20 images (6 for "VLM critic only" and
+"words"), so "no measurable effect" means that too few images changed to tell, not that they are
+equal. Apart from B2, no difference from the full agent is significant in ΔE00; this holds for ΔE00
+only (on LPIPS, `region_match` start alone is worse, p = 0.012). What the rows say:
+
+- **No part of the loop has a measurable effect.** The start alone scores no worse on average than
+  the whole agent, and on these 20 images even no edit is only 0.10 behind.
+- **The judge shows no gain**: without it the mean is no worse, with about half the calls.
+- **Without the critic** the one planned edit changes 17 of 20 images and is worse on average
+  (+0.55), though within noise.
+- **Region matching does not help** as a start, with or without the loop.
+- A described look instead of numbers is not measurably different (+0.13 against the agent without steering,
+  -0.36 to +0.74).
+
+**Experiment 1 on dev, K = 1, 3, 5, 10 references** (ΔE00, mean with 95% bootstrap interval;
+`results/exp1_k_sweep.csv` has PSNR, LPIPS, p values and win rates). Test ids not run.
+
+![Colour error against the number of references](results/k_sweep.png)
+
+| First 20 dev ids | K = 1 | K = 3 | K = 5 | K = 10 |
+|---|---:|---:|---:|---:|
+| B1 histogram match | 19.40 (16.21 to 22.90) | 17.85 (15.19 to 20.62) | 17.17 (14.66 to 19.96) | 16.86 (14.55 to 19.42) |
+| B2 single VLM call | 16.28 (13.66 to 19.30) | 15.77 (13.64 to 18.12) | 16.39 (14.36 to 18.55) | 15.56 (13.20 to 18.12) |
+| agent's start alone | 10.13 (8.69 to 11.56) | 9.75 (8.46 to 11.06) | 9.51 (8.12 to 10.95) | 9.45 (8.06 to 10.87) |
+| agent | 11.07 (9.21 to 13.00) | 10.10 (8.79 to 11.38) | 9.57 (8.23 to 10.96) | 10.00 (8.56 to 11.51) |
+| agent minus its start | +0.94 (0.13 to 1.97) | +0.36 (0.08 to 0.69) | +0.06 (-0.04 to 0.22) | +0.55 (-0.18 to 1.37) |
+
+- Agent and start beat B2 at every K (p < 0.001 on these 20).
+- **The loop helps at no K.** It was worse on average at every K, but on 20 images with half or more
+  unchanged, no single K is conclusive after correcting for four tests.
+- More references help B1 and, a little, the start. Beyond 5 little changes.
+- On all 50 dev ids: B1 19.78, 16.76, 16.16, 16.09 and the start 10.60, 10.25, 10.04, 10.05.
+
+**Experiment 2, MagicBrush instruction edits**, first 30 dev turns (`results/exp2_summary.csv`, with
+intervals). L1, L2, CLIP-I and DINO are against MagicBrush's target; leakage is mean Lab change
+outside its mask; "judged done" is the VLM's mark of 4 or 5.
+
+| System | L1 ↓ | L2 ↓ | CLIP-I ↑ | DINO ↑ | CLIP in mask ↑ | leakage ↓ | judged done | s/turn |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| no edit | 0.042 | 0.015 | 0.921 | 0.886 | 0.241 | 0.00 | 23% | 0 |
+| single editor pass | 0.074 | 0.026 | 0.904 | 0.841 | 0.262 | 7.52 | 30% | 3.6 |
+| ground, edit, judge, retry | 0.049 | 0.018 | 0.929 | 0.895 | 0.255 | 1.45 | 30% | 19.7 |
+
+- Against one editor pass the loop is closer to the target (L1 better on 93% of turns, p < 0.001) and
+  leaks far less, because it edits only inside a mask.
+- The agent returned the photo unchanged on 9 of 30 turns (2 named no target, on 7 no attempt
+  passed), and these count in that 93%. On the 21 changed turns it still beats the single pass on 95%
+  (L1), but it is closer to the target than doing nothing on only 3 of those 21 (L2: 4, CLIP-I: 13,
+  DINO: 10).
+- **That is not the same as editing better.** Doing nothing has the lowest L1 and L2, CLIP inside the
+  mask is no higher than for the single pass, and judged success is the same.
+- **The judge is not a measure here**: it calls 23% of *unchanged* photos done. It is also the model
+  that picks the loop's attempt. The loop does not verify instruction edits.
+- CLIP-T is not computed (the data carries no caption of the target). Test turns not run.
+
+**Cost** on 5 dev images with an empty VLM cache (`results/cost.csv`; other jobs may have shared the
+GPU):
+
+| System | s/image | VLM calls | prompt tokens | output tokens | this process, peak GB | Ollama model GB |
+|---|---:|---:|---:|---:|---:|---:|
+| B0 | 0.02 | 0 | 0 | 0 | 0 | 0 |
+| B1 | 0.11 | 0 | 0 | 0 | 0.39 | 0 |
+| B2 | 5.2 | 1 | 1752 | 239 | 0.39 | 5.35 |
+| Agent | 12.5 | 3.2 | 5489 | 371 | 0.42 | 5.35 |

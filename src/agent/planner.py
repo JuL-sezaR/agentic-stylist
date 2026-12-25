@@ -12,7 +12,8 @@ from agent.issues import knob_lines
 from eval.critic import TOLERANCE_SCALE, Look
 from tools.schemas import HistMatch, MomentMatch, NoChange, OtTransfer, ParamEdit
 
-PROMPT = Path(__file__).resolve().parents[2] / "configs" / "prompts" / "planner.txt"
+PROMPTS = Path(__file__).resolve().parents[2] / "configs" / "prompts"
+PROMPT = PROMPTS / "planner.txt"
 LABELS = {
     "dark": "dark end of lightness (5th percentile)",
     "median": "median lightness",
@@ -39,6 +40,22 @@ MAX_KNOBS = 2
 class Step(BaseModel):
     observed_difference: str
     action: NoChange | ParamEdit | MomentMatch | HistMatch | OtTransfer
+
+
+class Description(BaseModel):
+    description: str
+
+
+def describe_refs(refs: Sequence[np.ndarray], *, cache_dir: Path = vlm.CACHE_DIR) -> str:
+    """The look of the references in the model's own words (ablation: no reference numbers)."""
+    paths = [small_copy(ref, cache_dir / "images") for ref in refs]
+    prompt = (PROMPTS / "describe.txt").read_text("utf-8").format(count=len(paths))
+    try:
+        return vlm.ask(paths, prompt, Description, cache_dir=cache_dir, keep_invalid=True)[
+            "description"
+        ]
+    except (ValidationError, vlm.NoAnswer):  # the planner still has the reference pictures
+        return "(no description could be read)"
 
 
 def measured_table(stats: dict, look: Look) -> str:
@@ -98,19 +115,26 @@ def plan(
     history: Sequence[str],
     *,
     cache_dir: Path = vlm.CACHE_DIR,
+    words: str | None = None,
 ) -> dict:
-    """{"valid": True, observed_difference, action}, or why the reply is not valid."""
+    """{"valid": True, observed_difference, action}, or why the reply is not valid. With `words`
+    the prompt carries that description and none of the numbers."""
     pictures = [current, *refs[:REFS_SHOWN]]
     paths = [small_copy(picture, cache_dir / "images") for picture in pictures]
-    prompt = PROMPT.read_text("utf-8").format(
+    template = PROMPT
+    if words is not None:
+        template = PROMPTS / "planner_words.txt"
+        history = [line.split(": style gap")[0] for line in history]
+    prompt = template.read_text("utf-8").format(
         last=len(pictures),
-        table=measured_table(report["stats"], look),
+        table="" if words is not None else measured_table(report["stats"], look),
+        words=words,
         critique=critique_text(critique),
         history="\n".join(f"- {line}" for line in history) or "nothing yet",
         knobs=knob_lines(),
     )
     try:
         step = vlm.ask(paths, prompt, Step, cache_dir=cache_dir, keep_invalid=True)
-    except (ValidationError, RuntimeError) as error:  # RuntimeError: cut off at the context limit
+    except (ValidationError, vlm.NoAnswer) as error:  # NoAnswer: cut off, or empty
         return {"valid": False, "error": f"{type(error).__name__}: {error}"}
     return {"valid": True, **step}

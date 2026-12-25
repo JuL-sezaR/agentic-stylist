@@ -3,9 +3,10 @@
 The references are other scenes, so only statistics that depend little on content are compared,
 anything inside the references' own leave-one-out spread counts as matched, and every change costs.
 Without a `start` the cost is per Lab unit of change from the input (week 3; it never repays a colour
-correction). With one, it is what the edit moved the same statistics by, measured from the start, so
-every correction can repay its own cost. Hard limits decide eligibility (docs/thresholds.md); the score only ranks results that
-passed them.
+correction). With one, it is what the edit moved the same statistics by, measured from the start: a
+correction that moves one statistic repays its cost, but an edit that moves several pays for all of
+them and can lose although the style gap fell. Hard limits decide eligibility
+(docs/thresholds.md); the score only ranks results that passed them.
 """
 
 from collections.abc import Callable, Sequence
