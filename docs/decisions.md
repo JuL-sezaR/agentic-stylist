@@ -173,7 +173,10 @@ applies, so week 3's agent and grid rows can be repeated.
 
 - **a. `tone_match`** (lightness percentiles only, colour kept): a good fixed edit, above. Kept as a
   tool; not the start.
-- **b. Slider directions from the numbers** (`steer: true`, at most two sliders): STEER_RESULT
+- **b. Slider directions from the numbers** (`steer: true`, at most two sliders): **kept**, and now the
+  default. ΔE00 on ids 1 to 25 goes from 10.39 to 10.30 and on ids 26 to 50 from 9.82 to 9.77, with
+  3.5 model calls per image instead of 3.9. Both gains are within noise (all 50: -0.07, -0.33 to
+  +0.13), and even so the loop only equals its start (-0.01, -0.08 to +0.07).
 - **c. Fixed candidates next to the plan, critic chooses:** dropped. With the week 3 score the critic
   picked worse than always taking the low-strength match (held out 10.03 against 9.67 for
   `tone_match` 0.25), because its style term has no signal among different edits.
@@ -208,5 +211,5 @@ applies, so week 3's agent and grid rows can be repeated.
   is a 17-node 3D LUT fitted from the small photo to the small result; a local edit upsamples only
   its region. On 12 dev photos of about 10 megapixels the downsampled global result is ΔE00 0.67
   from the accepted one (the unedited photo already differs by 0.23, two renderings of one file) and
-  the fine detail correlates 0.98 with the original's, against 0.27 for enlarging the small result.
+  the fine detail correlates 0.98 with the original's, against 0.26 for enlarging the small result.
   Outside a local edit the detail is untouched (1.000).

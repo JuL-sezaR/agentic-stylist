@@ -34,7 +34,7 @@ def ask_route(
 def run_style(image: np.ndarray, refs: Sequence[np.ndarray]) -> tuple[np.ndarray, dict]:
     """The agent on a small copy; its colour edit is then repeated on `image` itself."""
     small, refs = downscale(image), [downscale(ref) for ref in refs]
-    result, trace = run_agent(small, refs, build_style_profile(refs), start=STYLE_START)
+    result, trace = run_agent(small, refs, build_style_profile(refs), start=STYLE_START, steered=True)
     return transfer(image, small, result), trace
 
 
