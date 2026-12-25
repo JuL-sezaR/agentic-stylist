@@ -284,6 +284,24 @@ What they say, on 20 images, where no difference from the full agent is signific
 - A described look instead of numbers is no different (+0.13 against the agent without steering,
   -0.36 to +0.74).
 
+**Experiment 2, MagicBrush instruction edits**, first 30 dev turns (`results/exp2_summary.csv`, with
+intervals). L1, L2, CLIP-I and DINO are against MagicBrush's target; leakage is mean Lab change
+outside its mask; "judged done" is the VLM's mark of 4 or 5.
+
+| System | L1 ↓ | L2 ↓ | CLIP-I ↑ | DINO ↑ | CLIP in mask ↑ | leakage ↓ | judged done | s/turn |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| no edit | 0.042 | 0.015 | 0.921 | 0.886 | 0.241 | 0.00 | 23% | 0 |
+| single editor pass | 0.074 | 0.026 | 0.904 | 0.841 | 0.262 | 7.52 | 30% | 3.6 |
+| ground, edit, judge, retry | 0.049 | 0.018 | 0.929 | 0.895 | 0.255 | 1.45 | 30% | 19.7 |
+
+- Against one editor pass the loop is closer to the target (L1 better on 93% of turns, p < 0.001) and
+  leaks far less, because it edits only inside a mask.
+- **That is not the same as editing better.** Doing nothing has the lowest L1 and L2, CLIP inside the
+  mask is no higher than for the single pass, and judged success is the same.
+- **The judge is not a measure here**: it calls 23% of *unchanged* photos done. It is also the model
+  that picks the loop's attempt. The loop does not verify instruction edits.
+- CLIP-T is not computed (the data carries no caption of the target). Test turns not run.
+
 **Cost** on 5 dev images with an empty VLM cache (`results/cost.csv`; other jobs may have shared the
 GPU):
 
