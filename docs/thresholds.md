@@ -37,3 +37,12 @@ Share of images that pass all three content and clipping limits: B0 100%, expert
   95th 24.8), so the limit stops only 8% of B1. A per-image or tighter limit is worth testing.
 - The limits were read off the dev set, the same set they are reported on. The LPIPS and edge SSIM
   limits use expert retouches, which the critic never sees for the image it is judging.
+
+## Added in week 3
+
+| Diagnostic | Passes if | How it was derived |
+|------------|-----------|--------------------|
+| `tone_order`, Spearman correlation of lightness, input against result | >= 0.98 | the lowest of 25 expert targets (dev ids 1 to 25) is 0.980, their 5th percentile 0.988; rejects painted or inverted regions that global tone tools cannot produce |
+
+The critic (`src/eval/critic.py`) uses `lpips_input`, `edge_ssim_input`, `new_clipped_pct` and
+`tone_order` as hard limits. `swd` is no longer part of its score (see `docs/decisions.md`).
