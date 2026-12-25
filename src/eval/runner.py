@@ -19,6 +19,7 @@ from agent.loop import run_agent
 from eval import metrics
 from tools.color import hist_match
 from tools.profile import build_style_profile
+from tools.registry import apply_call
 
 RESAMPLES = 10_000
 LOW_ALPHA = 0.25  # of the b1_low control
@@ -27,10 +28,10 @@ LOW_ALPHA = 0.25  # of the b1_low control
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(pattern=r"^\w[\w.-]*$")  # a folder name under results/
-    system: Literal["b0", "b1", "b1_low", "b2", "grid", "agent"]
+    system: Literal["b0", "b1", "b1_low", "b2", "grid", "agent", "fixed"]
     split: Literal["dev", "test"] = "dev"
     k: int = Field(default=5, ge=1, le=10)  # reference photos per image
-    start: dict[str, str | float] | None = None  # agent: a tool call the loop begins from
+    start: dict[str, str | float] | None = None  # agent: where the loop begins; fixed: the edit
     steer: bool = False  # agent: slider directions from the measured numbers
 
 
@@ -69,6 +70,9 @@ def system_for(name: str, cache_dir: Path, **agent_options) -> Callable:
     def b1_low(image, refs, profile):
         return hist_match(image, profile, alpha=LOW_ALPHA), {"model_calls": 0}
 
+    def fixed(image, refs, profile):  # the agent's start alone: what the loop has to beat
+        return apply_call(image, agent_options["start"], profile), {"model_calls": 0}
+
     def agent(image, refs, profile):
         return run_agent(image, refs, profile, cache_dir=cache_dir, **agent_options)
 
@@ -79,6 +83,7 @@ def system_for(name: str, cache_dir: Path, **agent_options) -> Callable:
         "b2": b2,
         "grid": best_of_grid,
         "agent": agent,
+        "fixed": fixed,
     }[name]
 
 

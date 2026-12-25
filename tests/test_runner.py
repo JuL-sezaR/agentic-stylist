@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from agent import vlm
 from eval import runner
+from tools.color import moment_match
 from tools.profile import build_style_profile
 
 DEV, POOL = ["d1", "d2", "d3"], ["p1", "p2"]
@@ -174,3 +175,14 @@ def test_a_limited_run_does_not_overwrite_the_full_results(folders):
     short = pd.read_csv(folders["out"] / "x_b0-limit2" / "metrics.csv")
     assert len(full) == 3 and len(short) == 2
     assert len(list((folders["traces"] / "x_b0-limit2").iterdir())) == 2
+
+
+def test_the_fixed_system_applies_its_one_call_without_the_model():
+    call = {"tool": "moment_match", "alpha": 0.25}
+    system = runner.system_for("fixed", None, start=call)
+    image = np.random.default_rng(0).integers(0, 256, (16, 16, 3), np.uint8)
+    profile = build_style_profile([image // 2], embed=lambda images: np.ones((len(images), 3)))
+
+    result, trace = system(image, [], profile)
+
+    assert trace == {"model_calls": 0} and np.array_equal(result, moment_match(image, profile, 0.25))
