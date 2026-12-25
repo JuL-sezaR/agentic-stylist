@@ -251,35 +251,42 @@
 - [ ] **(C) Experiment 1 (FiveK)**
   - **What:** run B0, B1, B2 and the agent on the test subset for each K. Record PSNR, SSIM, ΔE00, LPIPS, cost per image.
   - **Done when:** a results table and a plot of quality against K.
+  - Dev only: K sweep done (results/exp1_k_sweep.csv). Test run not done.
 
 - [ ] **(C + B) Experiment 2 (MagicBrush)**
   - **What:** run a single-pass instruction editor and the agent on the test samples. Record L1, L2, CLIP-I, DINO, CLIP-T, leakage outside the mask, and a VLM-judged success rate.
   - **Done when:** a results table with both systems.
+  - Dev only, 30 turns, CLIP-T not computed. Test run not done.
 
 - [ ] **(C) Experiment 3 (Unsplash) and human study**
   - **What:** run compound requests on about 30 Unsplash photos. Score with style distance and an independent VLM judge from a different model family than our critic. Build a pairwise form (baseline vs agent, order randomized) and get at least 10 people to answer 20 pairs.
   - **Why:** without ground truth, human preference is the honest check.
   - **Done when:** win rates with confidence intervals.
+  - Not started.
 
 - [ ] **(A) Ablations**
   - **What:** one config per ablation, run overnight: no critic (1 round), numeric-only critic, VLM-only critic, no region tools, text description instead of reference statistics, 1 to 4 rounds, `sdedit` with and without guidance if built, small against larger VLM on a 30-image subset.
   - **Why:** an ablation shows which parts of the system earn their place. A part that does nothing is a finding too.
   - **Done when:** an ablation table with one row per removed idea.
+  - Dev table on 20 images (results/ablation.csv). Round sweep (1 to 4) and small-vs-larger VLM not done.
 
 - [ ] **(C) Critic versus ground truth**
   - **What:** on FiveK, compute the rank correlation between the critic's score and the true ΔE and PSNR against the expert target.
   - **Why:** if the loop optimizes something that does not track the target, this number exposes it.
   - **Done when:** one figure plus one sentence in the report.
+  - Figure exists (results/critic_vs_truth.png); the report is not written.
 
 - [ ] **(C) Statistics**
   - **What:** bootstrap 95% confidence intervals and a paired Wilcoxon test against B2, per-image win rate.
   - **Done when:** every table in the report has intervals.
+  - Dev tables have intervals; the report is not written.
 
 - [ ] **(All) Error analysis, split three ways**
   - **What:** take the worst 10% of results by ΔE. Each person classifies a third into: reference mismatch, segmentation error, critic misjudgement, tool limit. Pick eight qualitative cases, including failures.
   - **Done when:** `docs/error-analysis.md` has the counts and the eight cases with images.
+  - Draft with proposed classes in docs/error-analysis.md; the team still has to classify and add images.
 
-- [ ] **(A) Cost table**
+- [x] **(A) Cost table**
   - **What:** per image: seconds, VLM calls, tokens, GPU memory.
   - **Done when:** a table for baseline against agent.
 
