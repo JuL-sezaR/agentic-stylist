@@ -145,3 +145,21 @@ def test_plan_spread_of_no_valid_reply_is_empty_not_an_error():
     plans, table = runner.plan_spread([{"valid": False, "error": "x"}])
 
     assert plans == 0 and table.empty
+
+
+def test_the_agent_system_runs_the_loop_and_counts_its_calls(folders, monkeypatch):
+    def loop(image, refs, profile, *, cache_dir):
+        return image.copy(), {"model_calls": 3, "valid": True}
+
+    monkeypatch.setattr(runner, "run_agent", loop)
+
+    rows = run(folders, system="agent")
+
+    assert rows.model_calls.tolist() == [3, 3, 3] and rows.valid.tolist() == [1, 1, 1]
+
+
+def test_the_low_strength_control_edits_less_than_b1(folders):
+    low = run(folders, system="b1_low", limit=1).error[0]
+    full = run(folders, system="b1", limit=1).error[0]
+
+    assert low != full

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from eval import runner
+from eval import metrics, runner
 from tools.profile import build_style_profile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,8 +45,10 @@ def main() -> None:
     splits = json.loads((ROOT / "splits" / "fivek.json").read_text("utf-8"))
     ids = runner.split_ids(splits, config.split, args.allow_test)[: args.limit]
     require_images(ids, splits, config.k)
-    if config.system != "b0":  # load CLIP before the clock starts
-        build_style_profile([np.zeros((32, 32, 3), np.uint8)])
+    blank = np.zeros((64, 64, 3), np.uint8)
+    metrics.lpips(blank, blank)  # load LPIPS and CLIP before the clock starts
+    if config.system != "b0":
+        build_style_profile([blank])
 
     rows = runner.run_experiment(
         config,

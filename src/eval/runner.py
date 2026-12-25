@@ -14,17 +14,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent import vlm
 from agent.b2 import run_b2
+from agent.grid import best_of_grid
+from agent.loop import run_agent
 from eval import metrics
 from tools.color import hist_match
 from tools.profile import build_style_profile
 
 RESAMPLES = 10_000
+LOW_ALPHA = 0.25  # of the b1_low control
 
 
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(pattern=r"^\w[\w.-]*$")  # a folder name under results/
-    system: Literal["b0", "b1", "b2"]
+    system: Literal["b0", "b1", "b1_low", "b2", "grid", "agent"]
     split: Literal["dev", "test"] = "dev"
     k: int = Field(default=5, ge=1, le=10)  # reference photos per image
 
@@ -56,10 +59,19 @@ def system_for(name: str, cache_dir: Path) -> Callable:
         result, trace = run_b2(image, refs, profile, cache_dir=cache_dir)
         return result, {"model_calls": 1, **trace}
 
+    def b1_low(image, refs, profile):
+        return hist_match(image, profile, alpha=LOW_ALPHA), {"model_calls": 0}
+
+    def agent(image, refs, profile):
+        return run_agent(image, refs, profile, cache_dir=cache_dir)
+
     return {
         "b0": lambda image, refs, profile: (image.copy(), {"model_calls": 0}),
         "b1": lambda image, refs, profile: (hist_match(image, profile), {"model_calls": 0}),
+        "b1_low": b1_low,
         "b2": b2,
+        "grid": best_of_grid,
+        "agent": agent,
     }[name]
 
 
