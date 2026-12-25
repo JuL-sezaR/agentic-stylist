@@ -1,7 +1,9 @@
 import io
 import json
+import urllib.error
 
 import pytest
+from PIL import Image
 from pydantic import BaseModel, ValidationError
 
 from agent import vlm
@@ -9,6 +11,10 @@ from agent import vlm
 
 class Answer(BaseModel):
     warm: bool
+
+
+class OtherAnswer(BaseModel):
+    bright: bool
 
 
 @pytest.fixture
@@ -68,3 +74,84 @@ def test_invalid_answer_raises_and_is_not_cached(tmp_path, monkeypatch):
         vlm.ask([], "warm?", Answer, cache_dir=tmp_path)
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_image_order_changes_cache_key(tmp_path, calls):
+    img_a = tmp_path / "a.jpg"
+    img_b = tmp_path / "b.jpg"
+    img_a.write_bytes(b"aaa")
+    img_b.write_bytes(b"bbb")
+
+    vlm.ask([img_a, img_b], "compare", Answer, cache_dir=tmp_path)
+    vlm.ask([img_b, img_a], "compare", Answer, cache_dir=tmp_path)
+
+    assert len(calls) == 2
+
+
+def test_schema_change_invalidates_cache(tmp_path, monkeypatch):
+    made = []
+
+    def fake_chat(body):
+        made.append(body)
+        return '{"warm": true}' if "warm" in body["format"]["properties"] else '{"bright": false}'
+
+    monkeypatch.setattr(vlm, "_chat", fake_chat)
+    assert vlm.ask([], "check", Answer, cache_dir=tmp_path) == {"warm": True}
+    assert vlm.ask([], "check", OtherAnswer, cache_dir=tmp_path) == {"bright": False}
+    assert len(made) == 2
+
+
+def test_chat_raises_on_length_empty_and_connection_error(monkeypatch):
+    class FakeResponse(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    monkeypatch.setattr(
+        vlm.urllib.request,
+        "urlopen",
+        lambda req, timeout=600: FakeResponse(
+            json.dumps({"done_reason": "length", "message": {"content": ""}}).encode()
+        ),
+    )
+    with pytest.raises(RuntimeError, match="ran out of context"):
+        vlm._chat({"model": "test"})
+
+    monkeypatch.setattr(
+        vlm.urllib.request,
+        "urlopen",
+        lambda req, timeout=600: FakeResponse(
+            json.dumps({"done_reason": "stop", "message": {"content": "   ", "thinking": "hmm"}}).encode()
+        ),
+    )
+    with pytest.raises(RuntimeError, match="thinking tokens only"):
+        vlm._chat({"model": "test"})
+
+    def fail_open(req, timeout=600):
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fail_open)
+    with pytest.raises(RuntimeError, match="ollama serve"):
+        vlm._chat({"model": "test"})
+
+
+def test_ollama_host_env_normalization(monkeypatch):
+    monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:11435")
+    assert vlm._chat_url() == "http://127.0.0.1:11435/api/chat"
+
+    monkeypatch.setenv("OLLAMA_HOST", "http://example.local:11434/")
+    assert vlm._chat_url() == "http://example.local:11434/api/chat"
+
+
+def test_max_image_side_downscales_large_images(tmp_path):
+    img_path = tmp_path / "large.png"
+    Image.new("RGB", (400, 200), color=(255, 0, 0)).save(img_path)
+
+    raw = vlm._load_image_bytes(img_path, max_image_side=None)
+    assert raw == img_path.read_bytes()
+
+    resized_bytes = vlm._load_image_bytes(img_path, max_image_side=100)
+    with Image.open(io.BytesIO(resized_bytes)) as resized:
+        assert resized.size == (100, 50)

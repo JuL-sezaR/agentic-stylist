@@ -4,6 +4,7 @@
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -58,10 +59,19 @@ CASES = [
 ]
 
 
+def _ps_url() -> str:
+    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").strip()
+    if not host.startswith(("http://", "https://")):
+        host = f"http://{host}"
+    return f"{host.rstrip('/')}/api/ps"
+
+
 def vram_gb(model: str) -> float:
-    with urllib.request.urlopen("http://localhost:11434/api/ps", timeout=30) as response:
-        loaded = json.load(response)["models"]
-    return next((m["size_vram"] / 1e9 for m in loaded if m["name"] == model), 0.0)
+    """Return VRAM usage in GiB for `model` from Ollama /api/ps."""
+    with urllib.request.urlopen(_ps_url(), timeout=30) as response:
+        loaded = json.load(response).get("models", [])
+    candidates = {model, f"{model}:latest"} if ":" not in model else {model}
+    return next((m["size_vram"] / (1024**3) for m in loaded if m.get("name") in candidates), 0.0)
 
 
 def summarize(calls: list[tuple[float, bool]]) -> str:
@@ -97,7 +107,7 @@ def main(models: list[str]) -> None:
                     ok = False
                     print(f"  {number:2} FAILED {type(error).__name__}: {error}"[:300], flush=True)
                 calls.append((time.perf_counter() - start, ok))
-            print(f"{model}: {summarize(calls)}, VRAM {vram_gb(model):.1f} GB\n")
+            print(f"{model}: {summarize(calls)}, VRAM {vram_gb(model):.1f} GiB\n")
 
 
 if __name__ == "__main__":
