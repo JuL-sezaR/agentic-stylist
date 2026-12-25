@@ -6,4 +6,5 @@ Everything that reads or changes pixels. Each tool gets a test.
 - `registry.py`: every tool's name, schema and function; `apply_call` runs one planned call
 - `schemas.py`: the same tools as the planner sees them, with ranges (done)
 - `profile.py`, `clip.py`: `build_style_profile(refs)`, the look in numbers (done)
-- `segment`, `region_match`, `ground`, `local_edit`, full-resolution transfer (week 4)
+- `segment.py`, `region.py`, `ground.py`, `edit.py`: semantic regions, region-aware matching, text grounding and masked local edits
+- `fullres.py`: full-resolution transfer via 3D LUT (`method="lut"`), bilateral guided upsampling (`method="bilateral"`), and masked local paste
