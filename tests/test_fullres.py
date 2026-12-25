@@ -2,7 +2,14 @@ import numpy as np
 from skimage.data import astronaut
 
 from tools.color import param_edit
-from tools.fullres import apply_lut, downscale, fit_lut, high_frequency_kept, transfer, transfer_local
+from tools.fullres import (
+    apply_lut,
+    downscale,
+    fit_lut,
+    high_frequency_kept,
+    transfer,
+    transfer_local,
+)
 
 FULL = astronaut()
 SMALL = downscale(FULL, 128)

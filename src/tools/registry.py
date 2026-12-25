@@ -7,7 +7,14 @@ import numpy as np
 from tools.color import hist_match, moment_match, ot_transfer, param_edit, tone_match
 from tools.profile import StyleProfile
 from tools.region import region_match
-from tools.schemas import HistMatch, MomentMatch, OtTransfer, ParamEdit, RegionMatch, ToneMatch
+from tools.schemas import (
+    HistMatch,
+    MomentMatch,
+    OtTransfer,
+    ParamEdit,
+    RegionMatch,
+    ToneMatch,
+)
 
 TOOLS = {  # name -> (schema, function)
     "hist_match": (HistMatch, hist_match),

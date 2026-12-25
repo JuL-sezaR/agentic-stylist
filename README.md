@@ -170,7 +170,7 @@ Kept from week 3, with the old score: its agent (ΔE00 10.42) and a control with
 
 | ΔE00 by images | B0 | B1 at 0.25 | Start alone | Agent | Week 3 agent |
 |---|---:|---:|---:|---:|---:|
-| tuning, 1 to 25 | 10.64 | 10.27 | 10.28 | 10.39 | 10.35 |
+| tuning, 1 to 25 | 10.63 | 10.27 | 10.28 | 10.39 | 10.35 |
 | held out, 26 to 50 | 10.61 | 9.80 | 9.81 | 9.82 | 10.49 |
 
 **What this says.**
