@@ -61,7 +61,9 @@ Higher-precision quantizations and a larger context were not tested.
   edge, and reads Lab statistics of the photo and of all 5 references pooled. It returns 1 to 3 tool
   calls, applied in order. Prompt: `configs/prompts/b2.txt`.
 - **An invalid B2 reply means no edit**, is counted in the `valid` column, and is cached
-  (`ask(..., keep_invalid=True)`): with temperature 0 a re-run would only repeat it.
+  (`ask(..., keep_invalid=True)`): with temperature 0 a re-run would only repeat it. A reply cut off
+  at the context limit is different: it raises before the cache write, so it is not cached and costs a
+  call again on a re-run (none happened in week 2: 50 of 50 replies were valid).
 - **Cost columns:** `seconds` covers building the style profile and running the system, after the
   models are loaded. `model_calls` is the number of VLM answers a system needs; `new_calls` is how
   many of them were really requested in that run.
