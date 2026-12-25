@@ -1,0 +1,807 @@
+{
+ "seed": 42,
+ "dev": [
+  {
+   "img_id": "189893",
+   "turn_index": 1
+  },
+  {
+   "img_id": "111376",
+   "turn_index": 1
+  },
+  {
+   "img_id": "369969",
+   "turn_index": 1
+  },
+  {
+   "img_id": "337180",
+   "turn_index": 1
+  },
+  {
+   "img_id": "313345",
+   "turn_index": 1
+  },
+  {
+   "img_id": "219590",
+   "turn_index": 1
+  },
+  {
+   "img_id": "182759",
+   "turn_index": 1
+  },
+  {
+   "img_id": "17320",
+   "turn_index": 1
+  },
+  {
+   "img_id": "531495",
+   "turn_index": 1
+  },
+  {
+   "img_id": "122927",
+   "turn_index": 1
+  },
+  {
+   "img_id": "122896",
+   "turn_index": 1
+  },
+  {
+   "img_id": "13914",
+   "turn_index": 1
+  },
+  {
+   "img_id": "187866",
+   "turn_index": 1
+  },
+  {
+   "img_id": "193680",
+   "turn_index": 1
+  },
+  {
+   "img_id": "353915",
+   "turn_index": 1
+  },
+  {
+   "img_id": "39480",
+   "turn_index": 1
+  },
+  {
+   "img_id": "10546",
+   "turn_index": 1
+  },
+  {
+   "img_id": "381112",
+   "turn_index": 1
+  },
+  {
+   "img_id": "178928",
+   "turn_index": 1
+  },
+  {
+   "img_id": "459272",
+   "turn_index": 1
+  },
+  {
+   "img_id": "417832",
+   "turn_index": 1
+  },
+  {
+   "img_id": "453302",
+   "turn_index": 1
+  },
+  {
+   "img_id": "365258",
+   "turn_index": 1
+  },
+  {
+   "img_id": "299200",
+   "turn_index": 1
+  },
+  {
+   "img_id": "188612",
+   "turn_index": 1
+  },
+  {
+   "img_id": "90192",
+   "turn_index": 1
+  },
+  {
+   "img_id": "393243",
+   "turn_index": 1
+  },
+  {
+   "img_id": "90145",
+   "turn_index": 1
+  },
+  {
+   "img_id": "510027",
+   "turn_index": 1
+  },
+  {
+   "img_id": "540816",
+   "turn_index": 1
+  },
+  {
+   "img_id": "100558",
+   "turn_index": 1
+  },
+  {
+   "img_id": "480489",
+   "turn_index": 1
+  },
+  {
+   "img_id": "509416",
+   "turn_index": 1
+  },
+  {
+   "img_id": "158548",
+   "turn_index": 1
+  },
+  {
+   "img_id": "452122",
+   "turn_index": 1
+  },
+  {
+   "img_id": "302107",
+   "turn_index": 1
+  },
+  {
+   "img_id": "2585",
+   "turn_index": 1
+  },
+  {
+   "img_id": "571790",
+   "turn_index": 1
+  },
+  {
+   "img_id": "15653",
+   "turn_index": 1
+  },
+  {
+   "img_id": "77596",
+   "turn_index": 1
+  },
+  {
+   "img_id": "480776",
+   "turn_index": 1
+  },
+  {
+   "img_id": "256884",
+   "turn_index": 1
+  },
+  {
+   "img_id": "140513",
+   "turn_index": 1
+  },
+  {
+   "img_id": "7996",
+   "turn_index": 1
+  },
+  {
+   "img_id": "272405",
+   "turn_index": 1
+  },
+  {
+   "img_id": "139276",
+   "turn_index": 1
+  },
+  {
+   "img_id": "265748",
+   "turn_index": 1
+  },
+  {
+   "img_id": "82679",
+   "turn_index": 1
+  },
+  {
+   "img_id": "259097",
+   "turn_index": 1
+  },
+  {
+   "img_id": "70952",
+   "turn_index": 1
+  }
+ ],
+ "test": [
+  {
+   "img_id": "3661",
+   "turn_index": 1
+  },
+  {
+   "img_id": "1401",
+   "turn_index": 1
+  },
+  {
+   "img_id": "540697",
+   "turn_index": 1
+  },
+  {
+   "img_id": "227117",
+   "turn_index": 1
+  },
+  {
+   "img_id": "466567",
+   "turn_index": 1
+  },
+  {
+   "img_id": "170908",
+   "turn_index": 1
+  },
+  {
+   "img_id": "391509",
+   "turn_index": 1
+  },
+  {
+   "img_id": "455219",
+   "turn_index": 1
+  },
+  {
+   "img_id": "294353",
+   "turn_index": 1
+  },
+  {
+   "img_id": "163866",
+   "turn_index": 1
+  },
+  {
+   "img_id": "144269",
+   "turn_index": 1
+  },
+  {
+   "img_id": "327702",
+   "turn_index": 1
+  },
+  {
+   "img_id": "385190",
+   "turn_index": 1
+  },
+  {
+   "img_id": "171199",
+   "turn_index": 1
+  },
+  {
+   "img_id": "329737",
+   "turn_index": 1
+  },
+  {
+   "img_id": "197656",
+   "turn_index": 1
+  },
+  {
+   "img_id": "466965",
+   "turn_index": 1
+  },
+  {
+   "img_id": "377056",
+   "turn_index": 1
+  },
+  {
+   "img_id": "536103",
+   "turn_index": 1
+  },
+  {
+   "img_id": "456610",
+   "turn_index": 1
+  },
+  {
+   "img_id": "262710",
+   "turn_index": 1
+  },
+  {
+   "img_id": "459058",
+   "turn_index": 1
+  },
+  {
+   "img_id": "446522",
+   "turn_index": 1
+  },
+  {
+   "img_id": "313880",
+   "turn_index": 1
+  },
+  {
+   "img_id": "429227",
+   "turn_index": 1
+  },
+  {
+   "img_id": "231822",
+   "turn_index": 1
+  },
+  {
+   "img_id": "442242",
+   "turn_index": 1
+  },
+  {
+   "img_id": "553735",
+   "turn_index": 1
+  },
+  {
+   "img_id": "434222",
+   "turn_index": 1
+  },
+  {
+   "img_id": "415958",
+   "turn_index": 1
+  },
+  {
+   "img_id": "134689",
+   "turn_index": 1
+  },
+  {
+   "img_id": "399547",
+   "turn_index": 1
+  },
+  {
+   "img_id": "410110",
+   "turn_index": 1
+  },
+  {
+   "img_id": "174423",
+   "turn_index": 1
+  },
+  {
+   "img_id": "368667",
+   "turn_index": 1
+  },
+  {
+   "img_id": "78085",
+   "turn_index": 1
+  },
+  {
+   "img_id": "223154",
+   "turn_index": 1
+  },
+  {
+   "img_id": "171757",
+   "turn_index": 1
+  },
+  {
+   "img_id": "32818",
+   "turn_index": 1
+  },
+  {
+   "img_id": "292991",
+   "turn_index": 1
+  },
+  {
+   "img_id": "232489",
+   "turn_index": 1
+  },
+  {
+   "img_id": "544615",
+   "turn_index": 1
+  },
+  {
+   "img_id": "410366",
+   "turn_index": 1
+  },
+  {
+   "img_id": "436284",
+   "turn_index": 1
+  },
+  {
+   "img_id": "377212",
+   "turn_index": 1
+  },
+  {
+   "img_id": "208868",
+   "turn_index": 1
+  },
+  {
+   "img_id": "434485",
+   "turn_index": 1
+  },
+  {
+   "img_id": "77444",
+   "turn_index": 1
+  },
+  {
+   "img_id": "507958",
+   "turn_index": 1
+  },
+  {
+   "img_id": "473420",
+   "turn_index": 1
+  },
+  {
+   "img_id": "476335",
+   "turn_index": 1
+  },
+  {
+   "img_id": "127648",
+   "turn_index": 1
+  },
+  {
+   "img_id": "214028",
+   "turn_index": 1
+  },
+  {
+   "img_id": "498988",
+   "turn_index": 1
+  },
+  {
+   "img_id": "116518",
+   "turn_index": 1
+  },
+  {
+   "img_id": "490443",
+   "turn_index": 1
+  },
+  {
+   "img_id": "258674",
+   "turn_index": 1
+  },
+  {
+   "img_id": "298318",
+   "turn_index": 1
+  },
+  {
+   "img_id": "232025",
+   "turn_index": 1
+  },
+  {
+   "img_id": "131388",
+   "turn_index": 1
+  },
+  {
+   "img_id": "204871",
+   "turn_index": 1
+  },
+  {
+   "img_id": "538116",
+   "turn_index": 1
+  },
+  {
+   "img_id": "382559",
+   "turn_index": 1
+  },
+  {
+   "img_id": "523978",
+   "turn_index": 1
+  },
+  {
+   "img_id": "449125",
+   "turn_index": 1
+  },
+  {
+   "img_id": "55241",
+   "turn_index": 1
+  },
+  {
+   "img_id": "54464",
+   "turn_index": 1
+  },
+  {
+   "img_id": "41846",
+   "turn_index": 1
+  },
+  {
+   "img_id": "352290",
+   "turn_index": 1
+  },
+  {
+   "img_id": "296724",
+   "turn_index": 1
+  },
+  {
+   "img_id": "52603",
+   "turn_index": 1
+  },
+  {
+   "img_id": "411727",
+   "turn_index": 1
+  },
+  {
+   "img_id": "32777",
+   "turn_index": 1
+  },
+  {
+   "img_id": "164224",
+   "turn_index": 1
+  },
+  {
+   "img_id": "231682",
+   "turn_index": 1
+  },
+  {
+   "img_id": "89648",
+   "turn_index": 1
+  },
+  {
+   "img_id": "223734",
+   "turn_index": 1
+  },
+  {
+   "img_id": "459898",
+   "turn_index": 1
+  },
+  {
+   "img_id": "377772",
+   "turn_index": 1
+  },
+  {
+   "img_id": "373184",
+   "turn_index": 1
+  },
+  {
+   "img_id": "229779",
+   "turn_index": 1
+  },
+  {
+   "img_id": "460460",
+   "turn_index": 1
+  },
+  {
+   "img_id": "391388",
+   "turn_index": 1
+  },
+  {
+   "img_id": "318657",
+   "turn_index": 1
+  },
+  {
+   "img_id": "390565",
+   "turn_index": 1
+  },
+  {
+   "img_id": "297426",
+   "turn_index": 1
+  },
+  {
+   "img_id": "282238",
+   "turn_index": 1
+  },
+  {
+   "img_id": "561514",
+   "turn_index": 1
+  },
+  {
+   "img_id": "163852",
+   "turn_index": 1
+  },
+  {
+   "img_id": "357941",
+   "turn_index": 1
+  },
+  {
+   "img_id": "349302",
+   "turn_index": 1
+  },
+  {
+   "img_id": "88759",
+   "turn_index": 1
+  },
+  {
+   "img_id": "465335",
+   "turn_index": 1
+  },
+  {
+   "img_id": "126182",
+   "turn_index": 1
+  },
+  {
+   "img_id": "516000",
+   "turn_index": 1
+  },
+  {
+   "img_id": "151480",
+   "turn_index": 1
+  },
+  {
+   "img_id": "169365",
+   "turn_index": 1
+  },
+  {
+   "img_id": "407574",
+   "turn_index": 1
+  },
+  {
+   "img_id": "84031",
+   "turn_index": 1
+  },
+  {
+   "img_id": "483357",
+   "turn_index": 1
+  },
+  {
+   "img_id": "434217",
+   "turn_index": 1
+  },
+  {
+   "img_id": "315702",
+   "turn_index": 1
+  },
+  {
+   "img_id": "393403",
+   "turn_index": 1
+  },
+  {
+   "img_id": "131075",
+   "turn_index": 1
+  },
+  {
+   "img_id": "294918",
+   "turn_index": 1
+  },
+  {
+   "img_id": "294330",
+   "turn_index": 1
+  },
+  {
+   "img_id": "508582",
+   "turn_index": 1
+  },
+  {
+   "img_id": "330084",
+   "turn_index": 1
+  },
+  {
+   "img_id": "99645",
+   "turn_index": 1
+  },
+  {
+   "img_id": "228435",
+   "turn_index": 1
+  },
+  {
+   "img_id": "376990",
+   "turn_index": 1
+  },
+  {
+   "img_id": "106172",
+   "turn_index": 1
+  },
+  {
+   "img_id": "510955",
+   "turn_index": 1
+  },
+  {
+   "img_id": "454209",
+   "turn_index": 1
+  },
+  {
+   "img_id": "15272",
+   "turn_index": 1
+  },
+  {
+   "img_id": "67027",
+   "turn_index": 1
+  },
+  {
+   "img_id": "369675",
+   "turn_index": 1
+  },
+  {
+   "img_id": "461252",
+   "turn_index": 1
+  },
+  {
+   "img_id": "70491",
+   "turn_index": 1
+  },
+  {
+   "img_id": "557067",
+   "turn_index": 1
+  },
+  {
+   "img_id": "411530",
+   "turn_index": 1
+  },
+  {
+   "img_id": "274629",
+   "turn_index": 1
+  },
+  {
+   "img_id": "151761",
+   "turn_index": 1
+  },
+  {
+   "img_id": "246787",
+   "turn_index": 1
+  },
+  {
+   "img_id": "319494",
+   "turn_index": 1
+  },
+  {
+   "img_id": "92661",
+   "turn_index": 1
+  },
+  {
+   "img_id": "326408",
+   "turn_index": 1
+  },
+  {
+   "img_id": "102174",
+   "turn_index": 1
+  },
+  {
+   "img_id": "499037",
+   "turn_index": 1
+  },
+  {
+   "img_id": "45071",
+   "turn_index": 1
+  },
+  {
+   "img_id": "528266",
+   "turn_index": 1
+  },
+  {
+   "img_id": "352295",
+   "turn_index": 1
+  },
+  {
+   "img_id": "468203",
+   "turn_index": 1
+  },
+  {
+   "img_id": "182496",
+   "turn_index": 1
+  },
+  {
+   "img_id": "355677",
+   "turn_index": 1
+  },
+  {
+   "img_id": "149",
+   "turn_index": 1
+  },
+  {
+   "img_id": "407083",
+   "turn_index": 1
+  },
+  {
+   "img_id": "248403",
+   "turn_index": 1
+  },
+  {
+   "img_id": "572765",
+   "turn_index": 1
+  },
+  {
+   "img_id": "478407",
+   "turn_index": 1
+  },
+  {
+   "img_id": "63866",
+   "turn_index": 1
+  },
+  {
+   "img_id": "196876",
+   "turn_index": 1
+  },
+  {
+   "img_id": "513484",
+   "turn_index": 1
+  },
+  {
+   "img_id": "286753",
+   "turn_index": 1
+  },
+  {
+   "img_id": "482545",
+   "turn_index": 1
+  },
+  {
+   "img_id": "171328",
+   "turn_index": 1
+  },
+  {
+   "img_id": "373776",
+   "turn_index": 1
+  },
+  {
+   "img_id": "367107",
+   "turn_index": 1
+  },
+  {
+   "img_id": "100547",
+   "turn_index": 1
+  },
+  {
+   "img_id": "396260",
+   "turn_index": 1
+  }
+ ]
+}
