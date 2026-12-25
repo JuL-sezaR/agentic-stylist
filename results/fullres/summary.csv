@@ -1,0 +1,6 @@
+kind,megapixels,delta_e00_to_accepted,detail_correlation,detail_energy_ratio,images
+"global, 3D LUT",10.6202,1.2254,0.9502,1.1807,12
+"global, naive upscale",10.6202,0.8420,0.2529,0.2570,12
+no edit (floor),10.6202,0.2394,1.0000,1.0000,12
+"local, mask only",10.1180,0.3195,1.0000,1.0000,7
+"local, naive upscale",10.1180,0.4949,0.2693,0.2333,7
