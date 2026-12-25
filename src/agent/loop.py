@@ -48,10 +48,14 @@ def run_loop(
     judge: Callable,  # (result) -> verdict
     apply: Callable,  # (image, call) -> image
     budget: Budget = Budget(),
+    start_image: np.ndarray | None = None,
 ) -> tuple[np.ndarray, dict]:
-    """(result, trace). Every call is applied to the best image so far; the input is the first."""
-    best, best_round = image.copy(), 0
-    start = best_report = critic(best)
+    """(result, trace). Every call is applied to the best image so far; the first is `start_image`
+    if it passes the hard limits, else the input."""
+    best, best_report, started_from, best_round = image.copy(), None, "input", 0
+    if start_image is not None and (report := critic(start_image))["eligible"]:
+        best, best_report, started_from = start_image.copy(), report, "base"
+    start = best_report = best_report or critic(best)
     rounds: list[dict] = []
     history: list[str] = []
     critique, calls, stall = None, 0, 0
@@ -98,7 +102,10 @@ def run_loop(
     note = f"returned the result of round {best_round}"
     if best_round == 0:
         note = "no eligible edit scored above the input: returned it unchanged"
+        if started_from == "base":
+            note = "no eligible edit scored above the tone base: returned the base"
     return best, {
+        "started_from": started_from,
         "start": start,
         "rounds": rounds,
         "stop_reason": reason,
@@ -117,14 +124,25 @@ def run_agent(
     cache_dir: Path = vlm.CACHE_DIR,
     perceptual: Callable = metrics.lpips,
     budget: Budget = Budget(),
+    base_alpha: float = 0.0,
+    steered: bool = False,
 ) -> tuple[np.ndarray, dict]:
-    """The loop with the real planner, critic, judge and tools."""
+    """The loop with the real planner, critic, judge and tools. `base_alpha` above 0 starts from a
+    tone_match of that strength; `steered` takes the direction of every slider from the numbers."""
     look = numeric.reference_look(refs)
+
+    def plan(current, report, critique, history):
+        step = planner.plan(current, refs, look, report, critique, history, cache_dir=cache_dir)
+        if not (steered and step["valid"]):
+            return step
+        action = planner.steer(step["action"], report["stats"], look)
+        return {**step, "proposed": step["action"], "action": action}
+
+    base = {"tool": "tone_match", "alpha": base_alpha}
     return run_loop(
         image,
-        plan=lambda current, report, critique, history: planner.plan(
-            current, refs, look, report, critique, history, cache_dir=cache_dir
-        ),
+        start_image=apply_call(image, base, profile) if base_alpha else None,
+        plan=plan,
         critic=lambda result: numeric.report(image, result, look, perceptual=perceptual),
         judge=lambda result: vlm_judge.judge(image, result, refs, cache_dir=cache_dir),
         apply=lambda current, call: apply_call(current, call, profile),

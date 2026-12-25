@@ -98,3 +98,29 @@ def test_bad_replies_are_reported_not_raised(bad, chat, tmp_path):
 )
 def test_acceptance(verdict, accepted):
     assert judge.accepts(verdict) == accepted
+
+
+def test_steer_takes_directions_from_the_numbers_and_keeps_two_knobs():
+    look = critic.Look(
+        dict.fromkeys(critic.STYLE, 50.0), dict.fromkeys(critic.STYLE, 1.0)
+    )
+    stats = dict.fromkeys(critic.STYLE, 50.0) | {"median": 30.0, "chroma": 70.0, "bright": 40.0}
+    zeros = dict.fromkeys(planner.KNOBS, 0.0)
+    proposed = {"tool": "param_edit", "alpha": 1.0, **zeros}
+    proposed |= {"exposure": -0.5, "saturation": 0.4, "contrast": 0.9, "highlights": 0.2, "tint": 1.0}
+
+    steered = planner.steer(proposed, stats, look)
+
+    assert steered == {"tool": "param_edit", "alpha": 1.0, **zeros, "exposure": 0.5, "saturation": -0.4}
+    assert proposed["exposure"] == -0.5  # the input is not changed
+
+
+def test_steer_leaves_other_tools_and_turns_an_empty_edit_into_no_change():
+    look = critic.Look(dict.fromkeys(critic.STYLE, 50.0), dict.fromkeys(critic.STYLE, 1.0))
+    matching = dict.fromkeys(critic.STYLE, 50.0)
+    call = {"tool": "hist_match", "alpha": 0.3}
+    zeros = dict.fromkeys(planner.KNOBS, 0.0)
+
+    assert planner.steer(call, matching, look) == call
+    edit = {"tool": "param_edit", "alpha": 1.0, **zeros, "exposure": 1.0}
+    assert planner.steer(edit, matching, look) == {"tool": "no_change"}
