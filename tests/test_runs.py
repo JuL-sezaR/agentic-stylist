@@ -95,3 +95,13 @@ def test_saved_runs_and_experiment_traces_are_found_and_loaded(tmp_path):
         run = load_run(path, tmp_path)
         assert run["input"].shape == run["result"].shape == PICTURE.shape
         assert len(run["refs"]) == 1 and "#### Round 1" in cards(run["trace"])
+
+
+def test_a_card_shows_what_the_model_proposed_when_the_numbers_changed_it():
+    proposed = {"tool": "param_edit", "exposure": -0.3}
+    steered = {**STYLE["rounds"][0], "proposed": proposed}
+
+    text = cards({**STYLE, "rounds": [steered]})
+
+    assert "model proposed: param_edit(exposure -0.3)" in text
+    assert "model proposed" not in cards(STYLE)

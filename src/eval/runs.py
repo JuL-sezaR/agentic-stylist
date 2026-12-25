@@ -70,6 +70,9 @@ def _style_card(entry: Mapping) -> list[str]:
     title = describe(entry["action"]) if "action" in entry else "no readable plan"
     lines = [f"#### Round {entry['round']}: {title}"]
     lines.append(f"- planner saw: {entry.get('observed_difference') or entry.get('error', '')}")
+    if entry.get("proposed", entry.get("action")) != entry.get("action"):
+        proposed = describe(entry["proposed"])
+        lines.append(f"- model proposed: {proposed}; the numbers set each slider's direction")
     if "report" in entry:
         report = entry["report"]
         failed = [name for name, ok in report["passes"].items() if not ok]
