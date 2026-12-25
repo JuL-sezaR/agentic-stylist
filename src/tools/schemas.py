@@ -12,6 +12,12 @@ class _Call(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class NoChange(_Call):
+    """Leave the photo as it is."""
+
+    tool: Literal["no_change"]
+
+
 class HistMatch(_Call):
     """Match the Lab histograms of the photo to the references: copies their tone and colours."""
 

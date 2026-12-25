@@ -1,0 +1,6 @@
+You judge a photo edit. IMAGE 1 is the original photo. IMAGE 2 is the edited photo. IMAGE 3 to IMAGE {last} are reference photos retouched by one person. Judge IMAGE 2.
+
+style_match: 1 (nothing like the references' retouching) to 5 (the same look). Compare the look (lightness, contrast, colour strength, warmth), not what is in the pictures.
+naturalness: 1 (clearly damaged) to 5 (a believable photograph).
+issues: what is wrong with IMAGE 2, only from the allowed words; an empty list if nothing is.
+suggested_fix: one short sentence with the single most useful change.

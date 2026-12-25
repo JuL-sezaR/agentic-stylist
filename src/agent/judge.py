@@ -1,0 +1,47 @@
+"""The VLM judge: what a person would complain about. It may lower acceptance, never raise it."""
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+from pydantic import BaseModel, Field, ValidationError
+
+from agent import vlm
+from agent.b2 import REFS_SHOWN, small_copy
+from agent.issues import ISSUES
+
+PROMPT = Path(__file__).resolve().parents[2] / "configs" / "prompts" / "judge.txt"
+ACCEPTABLE = 4  # lowest style_match and naturalness, 1 to 5, that lets the loop accept
+
+
+class Verdict(BaseModel):
+    style_match: int = Field(ge=1, le=5)
+    naturalness: int = Field(ge=1, le=5)
+    issues: list[Literal[tuple(ISSUES)]] = Field(max_length=5)
+    suggested_fix: str
+
+
+def judge(
+    original: np.ndarray,
+    result: np.ndarray,
+    refs: Sequence[np.ndarray],
+    *,
+    cache_dir: Path = vlm.CACHE_DIR,
+) -> dict:
+    """{"valid": True, style_match, naturalness, issues, suggested_fix}, or why it is not valid."""
+    pictures = [original, result, *refs[:REFS_SHOWN]]
+    paths = [small_copy(picture, cache_dir / "images") for picture in pictures]
+    prompt = PROMPT.read_text("utf-8").format(last=len(pictures))
+    try:
+        verdict = vlm.ask(paths, prompt, Verdict, cache_dir=cache_dir, keep_invalid=True)
+    except (ValidationError, RuntimeError) as error:  # RuntimeError: cut off at the context limit
+        return {"valid": False, "error": f"{type(error).__name__}: {error}"}
+    return {"valid": True, **verdict}
+
+
+def accepts(verdict: dict | None) -> bool:
+    """No usable verdict is no veto: the numeric critic has already passed the result."""
+    if not verdict or not verdict["valid"]:
+        return True
+    return min(verdict["style_match"], verdict["naturalness"]) >= ACCEPTABLE
