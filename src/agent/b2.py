@@ -30,7 +30,7 @@ def apply_calls(image: np.ndarray, calls: Sequence[Mapping], profile: StyleProfi
     return image
 
 
-def _small_copy(image: np.ndarray, folder: Path) -> Path:
+def small_copy(image: np.ndarray, folder: Path) -> Path:
     """`image` as a PNG of at most LONG_EDGE, named by its pixels."""
     name = hashlib.sha256(f"{image.shape}{LONG_EDGE}".encode() + image.tobytes()).hexdigest()
     path = folder / f"{name}.png"
@@ -68,7 +68,7 @@ def run_b2(
 ) -> tuple[np.ndarray, dict]:
     """(edited image, trace). An invalid reply leaves the image unchanged and says so."""
     shown = list(refs[:REFS_SHOWN])
-    paths = [_small_copy(picture, cache_dir / "images") for picture in [image, *shown]]
+    paths = [small_copy(picture, cache_dir / "images") for picture in [image, *shown]]
     try:
         prompt = build_prompt(image, profile, len(shown))
         plan = vlm.ask(paths, prompt, Plan, cache_dir=cache_dir, keep_invalid=True)
