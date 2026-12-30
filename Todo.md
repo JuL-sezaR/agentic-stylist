@@ -262,7 +262,7 @@
   - **What:** run compound requests on about 30 Unsplash photos. Score with style distance and an independent VLM judge from a different model family than our critic. Build a pairwise form (baseline vs agent, order randomized) and get at least 10 people to answer 20 pairs.
   - **Why:** without ground truth, human preference is the honest check.
   - **Done when:** win rates with confidence intervals.
-  - Not started.
+  - Code done (scripts/run_exp3.py, judge_exp3.py, survey_exp3.py). Nothing run yet, no survey yet.
 
 - [ ] **(A) Ablations**
   - **What:** one config per ablation, run overnight: no critic (1 round), numeric-only critic, VLM-only critic, no region tools, text description instead of reference statistics, 1 to 4 rounds, `sdedit` with and without guidance if built, small against larger VLM on a 30-image subset.

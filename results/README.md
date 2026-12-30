@@ -22,3 +22,8 @@ Week 5, dev only: `ablation_*/` and `ablation.csv` (one change each), `k_sweep/<
 (`scripts/run_magicbrush.py --limit 30`); `cost.csv` (`scripts/measure_cost.py`); `dev_stats.csv`
 (every system against B2); `error_cases.csv` (`scripts/error_analysis.py`); `example_trace.json` is
 one agent trace for the notebook.
+
+Experiment 3 (not run yet): `exp3_<set>/` holds `metrics.csv` and `summary.csv` (`scripts/run_exp3.py`)
+and `judge_pairs.csv`, `judge_marks.csv` and `judge_summary.csv` (`scripts/judge_exp3.py`; a tie counts
+half in the win rate). `human_pairs.csv` has one row per answer without names or times,
+`human_summary.csv` the win rate (`scripts/survey_exp3.py score`).

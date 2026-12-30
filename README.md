@@ -160,7 +160,41 @@ Experiment 2 on the 150 MagicBrush test turns:
 uv run python scripts/run_magicbrush.py --split test --allow-test
 ```
 
-Experiment 3 (Unsplash, independent judge, human study) has no runner yet.
+### Experiment 3 (reference look plus an instruction; not run yet)
+
+The agent against a single pass (B2's one VLM call, then one pass of the instruction editor, nothing
+checked). There is no ground truth: the results are compared by style distance, by a local judge that
+is not a Qwen model, and by people. Try two photos first; an interrupted run continues where it stopped.
+
+```powershell
+uv run python scripts/run_exp3.py --set unsplash --limit 2
+```
+```powershell
+uv run python scripts/run_exp3.py --set unsplash
+```
+```powershell
+ollama pull ministral-3:8b
+```
+```powershell
+uv run python scripts/judge_exp3.py --set unsplash
+```
+
+The human study uses our own photos in `data/own/` (layout in [docs/data.md](docs/data.md)), because
+Unsplash photos must not be published:
+
+```powershell
+uv run python scripts/run_exp3.py --set own
+```
+```powershell
+uv run python scripts/survey_exp3.py make
+```
+```powershell
+uv run python scripts/survey_exp3.py score data/own/survey/answers.csv
+```
+
+`make` writes the question sheets, the texts for a Google Form and the secret key to
+`data/own/survey/`; `score` reads the form's CSV export and writes `results/human_pairs.csv` and
+`results/human_summary.csv`.
 
 ## Asking the VLM
 

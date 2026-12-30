@@ -239,3 +239,20 @@ applies, so week 3's agent and grid rows can be repeated.
 - **K sweep:** B1 and the start alone on all 50 dev ids, B2 and the agent on the first 20, to save
   GPU time; the plot compares all four on those 20.
 - **Cost** is measured on 5 dev images with an empty VLM cache (`scripts/measure_cost.py`).
+
+## Week 5: experiment 3 (code only, no results yet)
+
+- **Single-pass baseline:** B2 (one VLM call picks the colour settings) and then one pass of the
+  MagicBrush editor on the whole photo. It uses the agent's own two models, so the difference is what
+  the agent adds: its low-strength start, the critic, the mask and the retries, not a better model.
+  These cannot be told apart here; a win may come from the start alone, as in experiment 1.
+- **Both answer at 512 px**, so that sharpness gives nobody away in the human study.
+- **Style distance favours the agent**, whose critic minimises that number, and a low one does not mean a
+  good edit (week 2). Read it next to the judge and the people.
+- **Judge:** `ministral-3:8b`, because it is not a Qwen model, runs locally (Unsplash photos may not go
+  to a hosted model) and is 6 GB. It sees each pair twice with the pictures swapped; only a choice
+  that survives counts, the rest are ties. It also marks the untouched photo, which shows how far its
+  marks can be trusted.
+- **Human study:** our own photos, one sheet per pair, the agent is A on half of them, forced choice.
+  Pairs whose two results are the same picture are left out and named. The interval of the win rate
+  resamples people and photos together, because 200 answers about 20 photos are not 200 independent ones.
