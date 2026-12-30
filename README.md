@@ -35,6 +35,10 @@ uv run python scripts/check_gpu.py
 uv run pytest
 ```
 
+On Windows the models are loaded one tensor at a time (`HF_DEACTIVATE_ASYNC_LOAD=1`, set in
+`src/tools/__init__.py`): with Python 3.15 the threaded loading crashed the process without an error
+message. Set the variable to `0` yourself to turn threaded loading back on.
+
 Two LPIPS tests are skipped until the AlexNet weights (233 MiB) are cached; this downloads them:
 
 ```powershell

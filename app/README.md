@@ -1,7 +1,8 @@
 # app (owner: C)
 
 The trace viewer: inputs, a before/after slider with histograms, and one card per round with the
-tool, its settings, the scores and the critique. It reads saved runs only, so it needs no Ollama.
+tool, its settings, the scores and the critique. The card also shows the starting step before round 1
+and why an edit was not better. The list of runs is read once, so restart the viewer after a new run. It reads saved runs only, so it needs no Ollama.
 
 ```
 uv run python app/viewer.py

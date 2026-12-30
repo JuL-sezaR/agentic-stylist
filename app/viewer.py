@@ -5,6 +5,7 @@ traces only, so it needs no VLM.
 """
 
 import argparse
+import functools
 from pathlib import Path
 
 import gradio as gr
@@ -31,8 +32,7 @@ def histograms(before, after) -> Figure:
     return figure
 
 
-def show(label: str):
-    runs = list_runs(ROOT)
+def show(runs: dict[str, Path], label: str):
     run = load_run(runs[label], ROOT)
     inputs = [(run["input"], "photo")]
     inputs += [(ref, f"reference {number}") for number, ref in enumerate(run["refs"], 1)]
@@ -41,7 +41,8 @@ def show(label: str):
 
 
 def build() -> gr.Blocks:
-    labels = list(list_runs(ROOT))
+    runs = list_runs(ROOT)  # reads every trace, so only once: restart the viewer to see new runs
+    labels = list(runs)
     if not labels:
         raise SystemExit("no saved runs under traces/: run scripts/stylist.py or an experiment")
     with gr.Blocks(title="agentic-stylist traces") as demo:
@@ -51,8 +52,9 @@ def build() -> gr.Blocks:
         plot = gr.Plot(label="histograms")
         rounds = gr.Markdown()
         outputs = [inputs, slider, plot, rounds]
-        choice.change(show, choice, outputs)
-        demo.load(show, choice, outputs)
+        show_run = functools.partial(show, runs)
+        choice.change(show_run, choice, outputs)
+        demo.load(show_run, choice, outputs)
     return demo
 
 

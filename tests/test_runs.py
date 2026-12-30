@@ -114,3 +114,62 @@ def test_an_instruction_edit_is_shown_as_a_best_attempt_even_from_an_old_trace()
     text = cards({"mode": "instruction", "instruction": "x", "edit": old})
 
     assert "best attempt, please check" in text and "accepted" not in text
+
+
+def report(gap, cost, **changes):
+    return {"score": -gap - cost, "style_distance": gap, "edit_size": 9.8,
+            "passes": {"tone_order": True}, **changes}
+
+
+def style_trace(start, *rounds):
+    action = {"tool": "param_edit", "exposure": 0.3}
+    entries = [{"round": number, "action": action, **entry} for number, entry in enumerate(rounds, 1)]
+    return {"started_from": "start", "start": start, "rounds": entries, "stop_reason": "stalled",
+            "note": "returned it"}
+
+
+def test_the_starting_step_is_shown_before_round_1_only_when_the_run_began_from_it():
+    trace = style_trace(report(0.22, 0.0), {"report": report(0.3, 0.1), "decision": "not better"})
+
+    text = cards(trace)
+
+    assert "light colour match" in text and "(style gap 0.22, edit size 9.8)" in text
+    assert text.index("**Start:**") < text.index("#### Round 1")
+    assert "**Start:**" not in cards({**trace, "started_from": "input"})
+    assert "**Start:**" not in cards(STYLE)  # a trace from before the start was saved
+
+
+def test_a_card_says_that_the_edit_cost_more_than_it_gained():
+    text = cards(style_trace(
+        report(0.22, 0.0), {"report": report(0.19, 0.05), "decision": "not better: ..."}
+    ))
+
+    assert "edit cost 0.050" in text
+    assert "why: the style gap fell 0.220 -> 0.190 (by 0.030)" in text
+    assert "the edit cost rose by 0.050, no less than that gain" in text
+
+
+def test_the_reason_compares_with_the_last_kept_round_not_with_the_start():
+    text = cards(style_trace(
+        report(0.40, 0.0),
+        {"report": report(0.20, 0.10), "decision": "kept: ..."},
+        {"report": report(0.25, 0.08), "decision": "not better: ..."},
+        {"report": report(0.20, 0.13), "decision": "not better: ..."},
+    ))
+
+    assert text.count("- why:") == 2  # none for the kept round
+    assert "the style gap rose 0.200 -> 0.250, and the edit cost fell by only 0.020" in text
+    assert "the style gap did not change: 0.200 -> 0.200, and the edit cost rose by 0.030" in text
+
+
+def test_no_cost_or_reason_is_made_up_where_the_trace_has_none():
+    marks = report(0.19, 0.05, score=0.7, passes={})  # the ablation scored by the judge's marks
+
+    text = cards(style_trace(
+        report(0.22, 0.0, score=0.8, passes={}),
+        {"report": marks, "decision": "not better: ..."},
+        {"decision": "skipped, already tried on this image"},  # no report and no judge
+    ))
+
+    assert "edit cost" not in text and "- why:" not in text
+    assert "skipped, already tried on this image" in text
