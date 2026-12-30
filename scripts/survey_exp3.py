@@ -1,4 +1,6 @@
-"""Experiment 3, step 3: the human study on our own photos (never on Unsplash photos).
+"""Experiment 3, step 3: the human study, on the `own` photo set.
+
+Never on the Unsplash Lite dataset, whose photos must not be published (docs/data.md).
 
     uv run python scripts/survey_exp3.py make               # 20 sheets in data/own/survey/
     uv run python scripts/survey_exp3.py score answers.csv  # results/human_{pairs,summary}.csv

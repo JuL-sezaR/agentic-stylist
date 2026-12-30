@@ -6,7 +6,7 @@
 
 Writes results/exp3_<set>/metrics.csv and summary.csv (exp3_<set>-limit<N> with --limit). Pictures
 and traces stay in .cache/exp3/<set>/: a photo that is finished there is not run again, so an
-interrupted run continues where it stopped. Use --redo after changing the systems. Needs Ollama.
+interrupted run continues where it stopped. --redo runs finished photos again. Needs Ollama.
 """
 
 import argparse
@@ -86,6 +86,8 @@ def main() -> None:
     exp3.summarize(table).to_csv(out / "summary.csv", index=False, float_format="%.5g")
     columns = ["style_distance", "edit_size", "changed", "seconds", "model_calls"]
     print(table.groupby("system", sort=False)[columns].mean().round(3).to_string())
+    routed = table[table.system == "agent"].routed.value_counts().to_dict()
+    print(f"the router alone would have chosen: {routed} (the agent always did both)")
     print(f"tables in {out}\npictures in {exp3.ROOT / '.cache' / 'exp3' / args.photo_set}")
 
 

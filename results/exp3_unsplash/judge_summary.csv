@@ -1,0 +1,11 @@
+system,metric,images,mean,ci_low,ci_high,difference,diff_low,diff_high,wilcoxon_p,win_rate
+agent,pair_win_rate,30,0.43333,0.35,0.5,,,,,
+no_edit,instruction_done,30,1.1667,1.0333,1.3333,-0.8,-1.2667,-0.36667,0.0040513,0.033333
+no_edit,style_match,30,1.0667,1,1.1667,-0.53333,-0.83333,-0.26667,0.0020251,0.033333
+no_edit,naturalness,30,4.4,4.0667,4.7,1.0333,0.56667,1.4667,0.0014616,0.6
+single_pass,instruction_done,30,1.9667,1.5992,2.4,,,,,
+single_pass,style_match,30,1.6,1.3667,1.8667,,,,,
+single_pass,naturalness,30,3.3667,3.0667,3.7,,,,,
+agent,instruction_done,30,1.9667,1.5333,2.4667,0,-0.33333,0.33333,1,0.13333
+agent,style_match,30,1.5,1.2333,1.8,-0.1,-0.33333,0.13333,0.40538,0.13333
+agent,naturalness,30,3.9,3.5,4.3,0.53333,0.13333,0.93333,0.018431,0.4

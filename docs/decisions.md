@@ -240,12 +240,17 @@ applies, so week 3's agent and grid rows can be repeated.
   GPU time; the plot compares all four on those 20.
 - **Cost** is measured on 5 dev images with an empty VLM cache (`scripts/measure_cost.py`).
 
-## Week 5: experiment 3 (code only, no results yet)
+## Week 5: experiment 3
 
 - **Single-pass baseline:** B2 (one VLM call picks the colour settings) and then one pass of the
   MagicBrush editor on the whole photo. It uses the agent's own two models, so the difference is what
   the agent adds: its low-strength start, the critic, the mask and the retries, not a better model.
   These cannot be told apart here; a win may come from the start alone, as in experiment 1.
+- **The agent is told to do both parts.** The router gets only the words of the edit and the fact that
+  references were given, and it chose "instruction" on 30 of 30 photos. In the first trial the reference
+  look was therefore dropped, while the single pass always does both. Experiment 3 keeps the router's target but
+  fixes the mode to "both"; the `routed` column says what the router would have chosen. So this measures
+  the loop, not the routing: someone who gives references and an edit may get only the edit.
 - **Both answer at 512 px**, so that sharpness gives nobody away in the human study.
 - **Style distance favours the agent**, whose critic minimises that number, and a low one does not mean a
   good edit (week 2). Read it next to the judge and the people.
@@ -253,6 +258,23 @@ applies, so week 3's agent and grid rows can be repeated.
   to a hosted model) and is 6 GB. It sees each pair twice with the pictures swapped; only a choice
   that survives counts, the rest are ties. It also marks the untouched photo, which shows how far its
   marks can be trusted.
-- **Human study:** our own photos, one sheet per pair, the agent is A on half of them, forced choice.
+- **Human study:** stock photos picked by us (`results/exp3_own/sources.csv`), one sheet per pair, the agent is A on half of them, forced choice.
   Pairs whose two results are the same picture are left out and named. The interval of the win rate
   resamples people and photos together, because 200 answers about 20 photos are not 200 independent ones.
+- **Result on 30 Unsplash photos** (`results/exp3_unsplash/`, table in the README): no measurable
+  difference between the agent and the single pass in style distance (+0.016, -0.064 to +0.091) or in the
+  judge's marks for the instruction and the look. The agent edits less, is marked more natural (+0.53,
+  0.13 to 0.93) and takes about four times as long.
+- **The independent judge is not reliable for pairs:** it changed its choice on 24 of 30 when the pictures
+  were swapped, and picked the first picture in 40 of 60 questions. Its pair win rate is reported but is
+  not evidence. Its marks do separate the untouched photo from the edited ones (instruction 1.17
+  against 1.97), so they are the more usable part.
+- **Human study result** (`results/human_summary.csv`): 12 people from outside the team, 20 pairs, 240
+  answers. The agent was chosen in 33% (16% to 51%) and won 6 photos against 14 (Wilcoxon p 0.069): a
+  lean towards the single pass that is not significant, and no evidence that the agent is better. We
+  add no more people now that the result is known, because stopping when it looks right would bias it.
+- **Observation from the pictures, not tested:** the agent loses where its edit step gave up (five photos,
+  1 of 60 answers) and wins where the single pass missed or replaced the thing to edit. The "return
+  nothing when unsure" rule is the first thing to look at if the loop is worked on again.
+- **Limits:** one look (sunset), 22 photos chosen by us and not at random, 512 px, and people judged the
+  look and the edit in one question, so the two cannot be told apart.

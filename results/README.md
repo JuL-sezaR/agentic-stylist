@@ -23,7 +23,8 @@ Week 5, dev only: `ablation_*/` and `ablation.csv` (one change each), `k_sweep/<
 (every system against B2); `error_cases.csv` (`scripts/error_analysis.py`); `example_trace.json` is
 one agent trace for the notebook.
 
-Experiment 3 (not run yet): `exp3_<set>/` holds `metrics.csv` and `summary.csv` (`scripts/run_exp3.py`)
+Experiment 3: `exp3_<set>/` holds `metrics.csv` and `summary.csv` (`scripts/run_exp3.py`; `routed` is the mode the router chose, the agent always did both)
 and `judge_pairs.csv`, `judge_marks.csv` and `judge_summary.csv` (`scripts/judge_exp3.py`; a tie counts
 half in the win rate). `human_pairs.csv` has one row per answer without names or times,
-`human_summary.csv` the win rate (`scripts/survey_exp3.py score`).
+`human_summary.csv` the win rate (`scripts/survey_exp3.py score`). `exp3_own/` is the photo set of the human
+study, not judged by the VLM; its `sources.csv` lists the stock photos (no picture is in the repo).

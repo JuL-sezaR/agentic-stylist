@@ -1,0 +1,67 @@
+id,system,style_distance,edit_size,changed,seconds,model_calls,new_calls,routed,note
+01,no_edit,0.62858,0,0,0,0,0,,
+01,single_pass,0.03595,40.095,1,23.503,1,1,,
+01,agent,0.29104,35.992,1,76.397,8,8,instruction,"mode both; style stalled; edit round_budget, round 2 returned"
+02,no_edit,0.41931,0,0,0,0,0,,
+02,single_pass,0.51687,29.382,1,15.116,1,1,,
+02,agent,0.10131,18.832,1,62.021,7,7,instruction,"mode both; style planner_done; edit round_budget, round 1 returned"
+03,no_edit,0.26406,0,0,0,0,0,,
+03,single_pass,0.33414,43.998,1,13.702,1,1,,
+03,agent,0.18811,5.3031,1,64.099,7,7,instruction,"mode both; style planner_done; edit round_budget, round 0 returned"
+04,no_edit,0.56862,0,0,0,0,0,,
+04,single_pass,0.34145,25.742,1,15.47,1,1,,
+04,agent,0.34865,16.968,1,65.465,7,7,instruction,"mode both; style planner_done; edit round_budget, round 1 returned"
+05,no_edit,0.10792,0,0,0,0,0,,
+05,single_pass,0,26.72,1,14.609,1,1,,
+05,agent,0.010265,8.2093,1,25.16,3,3,instruction,"mode both; style accepted; edit early_stop, round 2 returned"
+06,no_edit,0.13773,0,0,0,0,0,,
+06,single_pass,0.027235,21.389,1,13.886,1,1,,
+06,agent,0.085588,11.1,1,67.75,7,7,instruction,"mode both; style planner_done; edit round_budget, round 1 returned"
+07,no_edit,0.15209,0,0,0,0,0,,
+07,single_pass,0.027524,35.642,1,14.01,1,1,,
+07,agent,0.10015,15.569,1,75.443,8,8,instruction,"mode both; style stalled; edit round_budget, round 1 returned"
+08,no_edit,0.40756,0,0,0,0,0,,
+08,single_pass,0.048545,33.953,1,13.62,1,1,,
+08,agent,0.41791,26.02,1,82.842,8,8,instruction,"mode both; style stalled; edit round_budget, round 2 returned"
+09,no_edit,0.17217,0,0,0,0,0,,
+09,single_pass,0.40732,47.879,1,13.998,1,1,,
+09,agent,0.067194,21.746,1,52.691,5,5,instruction,"mode both; style planner_done; edit round_budget, round 1 returned"
+10,no_edit,0.60421,0,0,0,0,0,,
+10,single_pass,0.4727,35.221,1,16.066,1,1,,
+10,agent,0.24249,18.376,1,66.081,7,7,instruction,"mode both; style stalled; edit early_stop, round 2 returned"
+11,no_edit,0.12951,0,0,0,0,0,,
+11,single_pass,0.0055668,29.682,1,14.953,1,1,,
+11,agent,0.081826,17.503,1,29.033,3,3,instruction,"mode both; style accepted; edit early_stop, round 2 returned"
+12,no_edit,1.2714,0,0,0,0,0,,
+12,single_pass,0.79405,54.907,1,17.192,1,1,,
+12,agent,1.7263,47.761,1,119.58,12,12,instruction,"mode both; style round_budget; edit round_budget, round 1 returned"
+13,no_edit,0.25251,0,0,0,0,0,,
+13,single_pass,0.21467,27.133,1,16.175,1,1,,
+13,agent,0.233,15.666,1,80.48,8,8,instruction,"mode both; style stalled; edit round_budget, round 1 returned"
+14,no_edit,0,0,0,0,0,0,,
+14,single_pass,0.34996,33.374,1,14.847,1,1,,
+14,agent,0.12045,19.37,1,15.833,2,2,instruction,"mode both; style accepted; edit early_stop, round 1 returned"
+15,no_edit,0.68816,0,0,0,0,0,,
+15,single_pass,0.22723,33.904,1,15.868,1,1,,
+15,agent,0.29091,17.606,1,73.725,8,8,instruction,"mode both; style stalled; edit early_stop, round 1 returned"
+16,no_edit,0.16662,0,0,0,0,0,,
+16,single_pass,0.060758,35.859,1,15.235,1,1,,
+16,agent,0.010487,16.891,1,22.264,3,3,instruction,"mode both; style planner_done; edit early_stop, round 1 returned"
+17,no_edit,0,0,0,0,0,0,,
+17,single_pass,0.19558,40.758,1,15.31,1,1,,
+17,agent,0.135,22.006,1,40.836,4,4,instruction,"mode both; style accepted; edit round_budget, round 1 returned"
+18,no_edit,0.72024,0,0,0,0,0,,
+18,single_pass,0.055653,23.188,1,14.549,1,1,,
+18,agent,0.12762,14.512,1,97.284,10,10,instruction,"mode both; style stalled; edit round_budget, round 0 returned"
+19,no_edit,0.63256,0,0,0,0,0,,
+19,single_pass,0.35096,23.301,1,14.906,1,1,,
+19,agent,0.32946,10.058,1,77.45,8,8,instruction,"mode both; style stalled; edit round_budget, round 0 returned"
+20,no_edit,0.93531,0,0,0,0,0,,
+20,single_pass,0.16908,29.566,1,13.087,1,1,,
+20,agent,0.25624,14.474,1,67.439,7,7,instruction,"mode both; style planner_done; edit round_budget, round 0 returned"
+21,no_edit,0.6169,0,0,0,0,0,,
+21,single_pass,0.081667,35.834,1,14.082,1,1,,
+21,agent,0.28375,10.661,1,63.757,7,7,instruction,"mode both; style planner_done; edit round_budget, round 0 returned"
+22,no_edit,1.0042,0,0,0,0,0,,
+22,single_pass,0.52356,35.04,1,15.971,1,1,,
+22,agent,0.328,13.727,1,69.626,7,7,instruction,"mode both; style planner_done; edit round_budget, round 0 returned"

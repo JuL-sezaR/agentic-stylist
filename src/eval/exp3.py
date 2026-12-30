@@ -5,7 +5,9 @@ and the instruction editor):
 
 - `single_pass`: B2 picks colour settings once, then the editor runs once on the whole photo.
   Nothing is checked, masked or retried.
-- `agent`: agent.router.run_request, the system in use (start, critic loop, grounded edit, retries).
+- `agent`: agent.router.run_request, the system in use (start, critic loop, grounded edit, retries),
+  told to do both parts. Its router reads only the words of the edit, and on the first two photos it
+  chose "instruction" and dropped the reference look; `routed` records what it would have done.
 
 Both work at 512 px, so that sharpness does not give a system away in the human study. Pictures and
 traces stay in .cache/exp3/ (git-ignored): Unsplash photos must not be published (docs/data.md).
@@ -25,7 +27,7 @@ from pydantic import ValidationError
 
 from agent import vlm
 from agent.b2 import run_b2
-from agent.router import run_request
+from agent.router import ask_route, run_request
 from eval import stats
 from eval.critic import edit_size, look_stats, reference_look, style_distance
 from tools.edit import EditRefused, magicbrush_edit
@@ -35,13 +37,14 @@ ROOT = Path(__file__).resolve().parents[2]
 SETS = ("unsplash", "own")
 SYSTEMS = ("no_edit", "single_pass", "agent")
 METRICS = ("style_distance", "seconds", "model_calls")
+VERSION = 2  # of the two systems: raise it when one changes, so that finished photos run again
 SEED = 0  # of the single editor pass; the agent's first attempt uses the same one
 
 
 def load_requests(name: str, root: Path = ROOT) -> tuple[list[dict], list[Path]]:
     """([{"id", "path", "instruction", "question"}], reference paths) of one photo set.
 
-    `unsplash` is splits/unsplash.json. `own` is data/own/: photos/, refs/ and requests.csv with the
+    `unsplash` is splits/unsplash.json. `own` is a set we picked ourselves, in data/own/: photos/, refs/ and requests.csv with the
     columns photo, instruction (English, the models read it) and question (what survey readers see).
     """
     if name == "unsplash":
@@ -126,31 +129,53 @@ def single_pass(
 
 
 def agent(
-    image: np.ndarray, refs: Sequence[np.ndarray], instruction: str, *, run: Callable = run_request
+    image: np.ndarray,
+    refs: Sequence[np.ndarray],
+    instruction: str,
+    *,
+    run: Callable = run_request,
+    route: Callable = ask_route,
 ) -> tuple[np.ndarray, dict]:
-    """The system in use. A reply it cannot route on leaves the photo unchanged, as in experiment 2;
-    an unreachable model still stops the run."""
+    """The system in use, with the mode fixed to "both": every request of this experiment is a look
+    and an edit, and the single pass always does both. A reply without a target leaves the photo
+    unchanged, as in experiment 2; an unreachable model still stops the run."""
+    routed = []
+
+    def both(image: np.ndarray, words: str, has_refs: bool) -> dict:
+        reply = route(image, words, has_refs)
+        routed.append(reply["mode"])
+        if not reply["target"].strip():  # "style" names none: ask as for an edit without references
+            reply = route(image, words, False)
+            routed.append(reply["mode"])
+        return {"mode": "both", "target": reply["target"]}
+
+    def failed(note: str) -> tuple[np.ndarray, dict]:
+        facts = {"model_calls": max(1, len(routed)), "note": note, "routed": "".join(routed[:1])}
+        return image.copy(), facts
+
     try:
-        result, trace = run(image, refs=refs, instruction=instruction)
+        result, trace = run(image, refs=refs, instruction=instruction, route=both)
     except RuntimeError as error:
         if not isinstance(error.__cause__, ValidationError | vlm.NoAnswer):
             raise
-        return image.copy(), {"model_calls": 1, "note": "the request could not be routed"}
+        return failed("the request could not be routed")
     except ValueError as error:
         if "could not tell what" not in str(error):
             raise
-        return image.copy(), {"model_calls": 1, "note": "no target named"}
+        return failed("no target named")
     notes = [f"mode {trace['mode']}"]
     if "style" in trace:
         notes.append(f"style {trace['style']['stop_reason']}")
     if "edit" in trace:
         edit = trace["edit"]
         notes.append(f"edit {edit['stop_reason']}, round {edit['returned_round']} returned")
-    return result, {"note": "; ".join(notes), **trace}
+    calls = trace["model_calls"] + max(0, len(routed) - 1)  # run_request counts one routing call
+    facts = {"note": "; ".join(notes), "routed": "".join(routed[:1]), "model_calls": calls}
+    return result, {**trace, **facts}
 
 
 def fingerprint(image: np.ndarray, refs: Sequence[np.ndarray], instruction: str) -> str:
-    digest = hashlib.sha256(instruction.encode())
+    digest = hashlib.sha256(f"{VERSION} {instruction}".encode())
     for picture in (image, *refs):
         digest.update(str(picture.shape).encode() + picture.tobytes())
     return digest.hexdigest()
@@ -222,6 +247,7 @@ def score(folder: Path, photo_id: str, record: dict) -> list[dict]:
                 "seconds": facts.get("seconds", 0.0),
                 "model_calls": facts.get("model_calls", 0),
                 "new_calls": facts.get("new_calls", 0),
+                "routed": facts.get("routed", ""),
                 "note": facts.get("note", ""),
             }
         )

@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from agent import vlm
+from agent.router import run_request
 from eval import exp3
 from tools.edit import EditRefused
 
@@ -123,6 +124,48 @@ def test_the_agent_scores_an_unusable_reply_but_not_a_missing_server():
         exp3.agent(PHOTO, REFS, "x", run=raising(RuntimeError("Could not reach Ollama"), OSError()))
     with pytest.raises(ValueError, match="shape"):
         exp3.agent(PHOTO, REFS, "x", run=raising(ValueError("bad shape")))
+
+
+def test_the_agent_does_both_parts_whatever_the_router_says():
+    """In the first trial the router chose "instruction" and the reference look was skipped."""
+    edit = {"stop_reason": "early_stop", "returned_round": 1, "model_calls": 1}
+
+    def run(replies):
+        asked = []
+
+        def route(image, words, has_refs):
+            asked.append(has_refs)
+            return dict(zip(("mode", "target"), replies[len(asked) - 1]))
+
+        def request(image, **options):
+            return run_request(
+                image,
+                **options,
+                style=lambda image, refs: (image // 2, {"stop_reason": "s", "model_calls": 2}),
+                instruct=lambda image, words, target: (image + np.uint8(1), {**edit, "to": target}),
+            )
+
+        return *exp3.agent(PHOTO, REFS, "x", run=request, route=route), asked
+
+    result, trace, asked = run([("instruction", "the sky")])
+    assert (result == PHOTO // 2 + 1).all() and trace["edit"]["to"] == "the sky"
+    assert trace["routed"] == "instruction" and trace["mode"] == "both"
+    assert trace["model_calls"] == 4 and asked == [True]
+
+    result, trace, asked = run([("style", ""), ("instruction", "the sky")])
+    assert (result == PHOTO // 2 + 1).all() and trace["routed"] == "style"
+    assert trace["model_calls"] == 5 and asked == [True, False]
+
+    result, trace, _ = run([("style", ""), ("style", " ")])
+    assert (result == PHOTO).all() and trace["note"] == "no target named"
+    assert trace["model_calls"] == 2
+
+
+def test_a_new_version_of_the_systems_runs_finished_photos_again(tmp_path, monkeypatch):
+    log = []
+    exp3.answer(tmp_path, PHOTO, REFS, "x", systems=systems(log))
+    monkeypatch.setattr(exp3, "VERSION", exp3.VERSION + 1)
+    assert not exp3.answer(tmp_path, PHOTO, REFS, "x", systems=systems(log))[1]
 
 
 def systems(log):
