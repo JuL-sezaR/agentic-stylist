@@ -1,0 +1,6 @@
+Two editors were given the same photo and the same request. IMAGE 1 is the original photo. IMAGE 2 to IMAGE {last_ref} are reference photos of other scenes that show the wanted look. The last two images, IMAGE {first_result} and IMAGE {last}, are the two results: call the first one A and the second one B.
+
+The request was: give the photo the look (light, colours, mood) of the reference photos, and "{instruction}".
+
+comparison: first, one or two sentences on how A and B differ in the look, in the requested change and in how believable they are.
+better: "A" or "B", the result that carries out the whole request better and still looks like a real photograph.

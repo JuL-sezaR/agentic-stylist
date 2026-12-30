@@ -58,7 +58,22 @@ data/
   magicbrush/data/          dev-*.parquet, test-*.parquet (4.6 GB)
   unsplash/                 *.tsv000 tables, TERMS.md
     photos/<id>.jpg         the 40 photos in splits/unsplash.json
+  own/                      photos we picked ourselves, for the human study of experiment 3
+    photos/  refs/          the photos to edit (about 20) and the references (5 are used)
+    requests.csv            columns photo,instruction,question (see below)
+    survey/                 made by scripts/survey_exp3.py: sheets, form texts, key.csv
 ```
+
+**The `own` set** is shown to the people who answer the survey. The photos are not ours: they are stock
+photos downloaded one by one, 22 from Unsplash and 5 references from Pexels, listed with their
+original names in `results/exp3_own/sources.csv` (for photo 20 only part of the name was kept). They come
+under the sites' normal licences (<https://unsplash.com/license>, <https://www.pexels.com/license/>), not
+the Unsplash Lite dataset terms above; Unsplash+ photos were left out. The pictures are still not
+committed. For a new set take stock photos like these or your own, without faces, number plates or
+addresses. `instruction` is in English (the models read it), `question`
+is the same wish in the language of the form. A line of `requests.csv`:
+`lake.jpg,make the water a richer turquoise,suyu daha turkuaz yap`. The file names without their
+endings end up in `results/`, so do not put a name or a place in them.
 
 **What `srgb/expert_c` is used for.** For a reference-pool id it is the reference photo: the
 expert's look that a system must copy. For a dev or test id it is the target: it is read only after

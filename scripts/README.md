@@ -20,3 +20,5 @@ Commands you run by hand. Reusable logic belongs in `src/`.
   worst tenth of dev with a proposed class (done)
 - `report_week5.py`: ablation table, K sweep table and plot; `run_magicbrush.py`: experiment 2
   (done)
+- `run_exp3.py`, `judge_exp3.py`, `survey_exp3.py`: experiment 3, the independent judge and the human
+  study (done)

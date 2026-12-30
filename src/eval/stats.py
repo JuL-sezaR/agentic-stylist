@@ -10,7 +10,10 @@ from scipy.stats import wilcoxon
 
 RESAMPLES = 10_000
 METRICS = ("psnr", "ssim", "delta_e00", "lpips")
-LOWER_IS_BETTER = ("delta_e00", "lpips", "l1", "l2", "leakage")
+LOWER_IS_BETTER = (
+    *("delta_e00", "lpips", "l1", "l2", "leakage"),
+    *("style_distance", "seconds", "model_calls"),
+)
 
 
 def bootstrap(values: np.ndarray, seed: int = 0) -> tuple[float, float, float]:

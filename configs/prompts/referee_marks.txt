@@ -1,0 +1,8 @@
+You judge a photo edit. IMAGE 1 is the original photo. IMAGE 2 to IMAGE {last_ref} are reference photos of other scenes that show the wanted look. IMAGE {last} is the result to judge; it may be the original with nothing changed.
+
+The request was: give the photo the look (light, colours, mood) of the reference photos, and "{instruction}".
+
+comparison: first, one sentence that says what is different in IMAGE {last} compared with IMAGE 1.
+instruction_done: 5 = "{instruction}" is fully and believably carried out, 3 = partly, 1 = not at all.
+style_match: 5 = the same look as the references, 3 = partly similar, 1 = opposite in every respect. What is in the pictures does not matter.
+naturalness: 5 = a believable photograph, 3 = visibly edited, 1 = badly damaged.

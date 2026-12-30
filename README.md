@@ -160,7 +160,42 @@ Experiment 2 on the 150 MagicBrush test turns:
 uv run python scripts/run_magicbrush.py --split test --allow-test
 ```
 
-Experiment 3 (Unsplash, independent judge, human study) has no runner yet.
+### Experiment 3 (reference look plus an instruction)
+
+The agent against a single pass (B2's one VLM call, then one pass of the instruction editor, nothing
+checked). There is no ground truth: the results are compared by style distance, by a local judge that
+is not a Qwen model, and by people. Try two photos first; an interrupted run continues where it stopped.
+
+```powershell
+uv run python scripts/run_exp3.py --set unsplash --limit 2
+```
+```powershell
+uv run python scripts/run_exp3.py --set unsplash
+```
+```powershell
+ollama pull ministral-3:8b
+```
+```powershell
+uv run python scripts/judge_exp3.py --set unsplash
+```
+
+The human study uses photos we picked ourselves, in `data/own/` (stock photos, listed in
+`results/exp3_own/sources.csv`; layout in [docs/data.md](docs/data.md)), because photos of the Unsplash
+Lite dataset must not be published:
+
+```powershell
+uv run python scripts/run_exp3.py --set own
+```
+```powershell
+uv run python scripts/survey_exp3.py make
+```
+```powershell
+uv run python scripts/survey_exp3.py score data/own/survey/answers.csv
+```
+
+`make` writes the question sheets, the texts for a Google Form and the secret key to
+`data/own/survey/`; `score` reads the form's CSV export and writes `results/human_pairs.csv` and
+`results/human_summary.csv`.
 
 ## Asking the VLM
 
@@ -338,6 +373,52 @@ outside its mask; "judged done" is the VLM's mark of 4 or 5.
 - **The judge is not a measure here**: it calls 23% of *unchanged* photos done. It is also the model
   that picks the loop's attempt. The loop does not verify instruction edits.
 - CLIP-T is not computed (the data carries no caption of the target). Test turns not run.
+
+**Experiment 3, a reference look plus an instruction**, 30 Unsplash photos, 5 "sunset" references, no
+ground truth (`results/exp3_unsplash/`). Means with 95% bootstrap intervals; the marks (1 to 5) are from
+an independent local judge, `ministral-3:8b`.
+
+| System | style distance ↓ | edit size | instruction done ↑ | style match ↑ | naturalness ↑ | s/photo | model calls |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| no edit | 0.396 (0.298 to 0.502) | 0 | 1.17 (1.03 to 1.33) | 1.07 (1.00 to 1.17) | 4.40 (4.07 to 4.70) | 0 | 0 |
+| single pass | 0.173 (0.108 to 0.249) | 30.8 | 1.97 (1.60 to 2.40) | 1.60 (1.37 to 1.87) | 3.37 (3.07 to 3.70) | 14.4 | 1 |
+| agent | 0.189 (0.121 to 0.267) | 17.6 | 1.97 (1.53 to 2.47) | 1.50 (1.23 to 1.80) | 3.90 (3.50 to 4.30) | 61.8 | 6.4 |
+
+- **No measurable difference in the look or in the instruction.** Agent minus single pass: style distance
+  +0.016 (-0.064 to +0.091, p = 0.60; the agent is closer on 15 of 30), although the agent's own critic
+  minimises that number; instruction done 0.00 (-0.33 to +0.33); style match -0.10 (-0.33 to +0.13).
+- **The agent changes the photo less** (edit size smaller on 29 of 30) and is marked more natural: +0.53
+  (0.13 to 0.93, p = 0.018, one of three marks tested, so weak evidence). The untouched photo is marked
+  most natural of all, so part of this is simply editing less.
+- **It costs about four times the time** (RTX 4060 Laptop, 8 GB). The single pass is slightly too fast
+  here: on 2 photos its VLM answer came from the cache; without those two it is 15.1 s against 62.7 s.
+- **The judge cannot rank the pairs.** With A and B swapped it changed its choice on 24 of 30 pairs, so
+  those count as ties; of the other 6 the agent won 1 and the single pass 5. Its win rate for the
+  agent, 0.43 (0.35 to 0.50), is not evidence for either side. That leaves the question to people, below.
+- Marks for the instruction are low for both (below 2 of 5). On 3 of 30 photos the agent's edit step
+  returned nothing usable and only the look was applied.
+- **Routing:** left alone, the router would have chosen "instruction" on 30 of 30 requests and dropped the
+  reference look. The agent was told to do both parts, so this table does not show that fault.
+
+**Human study**: 12 people outside the team, 20 blind A/B pairs each, on stock photos
+(`results/human_pairs.csv`, `results/human_summary.csv`). "Which one carries out the request better?"
+
+| Answers | agent chosen | photos won: agent | single pass | split | Wilcoxon p (photos) | A picked |
+|---:|---:|---:|---:|---:|---:|---:|
+| 240 | 33% (16% to 51%) | 6 | 14 | 0 | 0.069 | 55% |
+
+- **No evidence that the agent is better; people lean towards the single pass**, but the interval still
+  holds 50% and p is above 0.05, so the lean is not significant.
+- The interval is wide because people agree with each other: on 14 of 20 photos at least 11 of 12 chose
+  the same result (the agent lost 8 photos 0 to 12 and won 2 of them 12 to 0). More people would not
+  narrow it much, more photos would.
+- *Observation, not a tested result:* on six of the photos the agent's edit step returned nothing, so
+  only the look was applied. On five of those it got 1 of 60 answers; on the sixth the single pass had
+  replaced the building, and the agent got 11 of 12. It also won where the single pass missed the thing
+  to edit (garage door, cup, water).
+- On the 22 photos of this set the numbers repeat the first run (`results/exp3_own/`): style distance
+  0.263 against 0.238 (+0.024, -0.080 to +0.144), 63 s against 15 s, and the router alone would have
+  chosen "instruction" on 22 of 22. The independent judge was not run on them.
 
 **Cost** on 5 dev images with an empty VLM cache (`results/cost.csv`; other jobs may have shared the
 GPU):
