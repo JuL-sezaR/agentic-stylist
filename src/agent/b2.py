@@ -76,6 +76,8 @@ def run_b2(
     cache_dir: Path = vlm.CACHE_DIR,
 ) -> tuple[np.ndarray, dict]:
     """(edited image, trace). An invalid reply leaves the image unchanged and says so."""
+    if not refs:
+        raise ValueError("refs must not be empty")
     shown = list(refs[:REFS_SHOWN])
     paths = [small_copy(picture, cache_dir / "images") for picture in [image, *shown]]
     try:

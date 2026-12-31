@@ -2,17 +2,21 @@
 
 import base64
 import hashlib
+import http.client
 import io
 import json
 import os
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
 
 from PIL import Image
 from pydantic import BaseModel
+
+from agent import replay
 
 MODEL = "qwen3.5:9b"  # check: docs/decisions.md
 _DEFAULT_OLLAMA_URL = "http://localhost:11434/api/chat"
@@ -37,9 +41,24 @@ def _chat_url() -> str:
     host = os.environ.get("OLLAMA_HOST", "").strip()
     if not host:
         return OLLAMA_URL
-    if not host.startswith(("http://", "https://")):
+    has_scheme = host.startswith(("http://", "https://"))
+    if not has_scheme:
         host = f"http://{host}"
-    return f"{host.rstrip('/')}/api/chat"
+    parsed = urllib.parse.urlsplit(host)
+    netloc = parsed.netloc
+    if not has_scheme and parsed.port is None and parsed.hostname:
+        host_part = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+        userinfo = ""
+        if parsed.username is not None:
+            userinfo = parsed.username
+            if parsed.password is not None:
+                userinfo = f"{userinfo}:{parsed.password}"
+            userinfo = f"{userinfo}@"
+        netloc = f"{userinfo}{host_part}:11434"
+    path = parsed.path.rstrip("/")
+    if path.endswith("/api/chat"):
+        path = path[: -len("/api/chat")]
+    return f"{parsed.scheme}://{netloc}{path}/api/chat"
 
 
 def _load_image_bytes(image: str | Path, max_image_side: int | None) -> bytes:
@@ -66,12 +85,29 @@ def _chat(body: dict) -> str:
     try:
         with urllib.request.urlopen(request, timeout=600) as response:
             reply = json.load(response)
+    except urllib.error.HTTPError as exc:
+        detail = str(exc.reason)
+        try:
+            raw_body = exc.read().decode("utf-8", errors="replace").strip()
+            if raw_body:
+                try:
+                    parsed = json.loads(raw_body)
+                    detail = str(parsed.get("error", raw_body)) if isinstance(parsed, dict) else raw_body
+                except json.JSONDecodeError:
+                    detail = raw_body
+        except Exception:
+            pass
+        raise RuntimeError(f"Ollama HTTP {exc.code} at {url}: {detail}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(
             f"Could not reach Ollama at {url}. Is `ollama serve` running? ({exc})"
         ) from exc
-    tokens["prompt"] += reply.get("prompt_eval_count", 0)
-    tokens["output"] += reply.get("eval_count", 0)
+    except (TimeoutError, ConnectionResetError, http.client.HTTPException) as exc:
+        raise RuntimeError(f"Ollama request failed at {url}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Ollama returned invalid JSON at {url}: {exc}") from exc
+    tokens["prompt"] += reply.get("prompt_eval_count") or 0
+    tokens["output"] += reply.get("eval_count") or 0
 
     if reply.get("done_reason") == "length":  # else it surfaces as a baffling JSON error
         raise NoAnswer(f"{body['model']} ran out of context before finishing its answer")
@@ -123,6 +159,12 @@ def ask(
     failure (B2) must see it again on a re-run without a new call.
     """
     global real_calls
+    session = replay.current_session()
+    if session is not None:
+        hit, answer = session.consume(model, schema)
+        if hit:
+            return answer
+
     blobs = [_load_image_bytes(image, max_image_side) for image in images]
     shape = schema.model_json_schema()
     text = f"{prompt}\n\nAnswer with JSON that follows this schema:\n{json.dumps(shape)}"
@@ -150,15 +192,18 @@ def ask(
         return schema.model_validate_json(stored).model_dump()
 
     message = {**body["messages"][0], "images": [base64.b64encode(b).decode() for b in blobs]}
-    real_calls += 1
     try:
         content = _chat({**body, "messages": [message]})
     except NoAnswer as exc:
+        real_calls += 1
         if keep_invalid:
             _write_cache(cached, key, json.dumps({_NO_ANSWER_KEY: str(exc)}))
         raise
-    if not keep_invalid:
-        schema.model_validate_json(content)
+    real_calls += 1
+    if keep_invalid:
+        _write_cache(cached, key, content)
+        return schema.model_validate_json(content).model_dump()
 
+    validated = schema.model_validate_json(content)
     _write_cache(cached, key, content)
-    return schema.model_validate_json(content).model_dump()
+    return validated.model_dump()

@@ -173,3 +173,18 @@ def test_no_cost_or_reason_is_made_up_where_the_trace_has_none():
 
     assert "edit cost" not in text and "- why:" not in text
     assert "skipped, already tried on this image" in text
+
+
+def test_list_runs_skips_corrupt_trace_json(tmp_path):
+    outputs = tmp_path / "results" / "agent" / "outputs"
+    outputs.mkdir(parents=True)
+    Image.fromarray(PICTURE).save(outputs / "good.png")
+    Image.fromarray(PICTURE).save(outputs / "broken.png")
+
+    traces = tmp_path / "traces" / "agent"
+    traces.mkdir(parents=True)
+    (traces / "good.json").write_text(json.dumps(STYLE), "utf-8")
+    (traces / "broken.json").write_text("{truncated", "utf-8")
+
+    runs = list_runs(tmp_path)
+    assert list(runs) == ["agent/good"]

@@ -131,3 +131,16 @@ def test_the_difference_is_references_minus_photo():
     text = b2.build_prompt(dark, look, 1)
 
     assert "references minus photo: lightness mean +" in text
+
+
+def test_empty_refs_raise_value_error(tmp_path):
+    from agent import judge as vlm_judge
+
+    photo = np.full((8, 8, 3), 100, np.uint8)
+    look = build_style_profile([photo], embed=lambda images: np.ones((len(images), 3)))
+
+    with pytest.raises(ValueError, match="refs must not be empty"):
+        b2.run_b2(photo, [], look, cache_dir=tmp_path)
+
+    with pytest.raises(ValueError, match="refs must not be empty"):
+        vlm_judge.judge(photo, photo, [], cache_dir=tmp_path)
