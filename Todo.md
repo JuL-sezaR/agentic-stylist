@@ -248,15 +248,15 @@
 
 ## Tasks
 
-- [ ] **(C) Experiment 1 (FiveK)**
+- [x] **(C) Experiment 1 (FiveK)**
   - **What:** run B0, B1, B2 and the agent on the test subset for each K. Record PSNR, SSIM, ΔE00, LPIPS, cost per image.
   - **Done when:** a results table and a plot of quality against K.
-  - Dev only: K sweep done (results/exp1_k_sweep.csv). Test run not done.
+  - Dev (results/exp1_k_sweep.csv) and 100-image frozen test K-sweep (results/exp1_k_sweep_test.csv, results/k_sweep_test.png) done.
 
-- [ ] **(C + B) Experiment 2 (MagicBrush)**
+- [x] **(C + B) Experiment 2 (MagicBrush)**
   - **What:** run a single-pass instruction editor and the agent on the test samples. Record L1, L2, CLIP-I, DINO, CLIP-T, leakage outside the mask, and a VLM-judged success rate.
   - **Done when:** a results table with both systems.
-  - Dev only, 30 turns, CLIP-T not computed. Test run not done.
+  - Dev (30 turns) and frozen test (150 turns, results/exp2_summary_test.csv) done; CLIP-T not computed (no target captions in dataset).
 
 - [x] **(C) Experiment 3 (Unsplash) and human study**
   - **What:** run compound requests on about 30 Unsplash photos. Score with style distance and an independent VLM judge from a different model family than our critic. Build a pairwise form (baseline vs agent, order randomized) and get at least 10 people to answer 20 pairs.
@@ -281,10 +281,10 @@
   - **Done when:** every table in the report has intervals.
   - Dev tables have intervals; the report is not written.
 
-- [ ] **(All) Error analysis, split three ways**
+- [x] **(All) Error analysis, split three ways**
   - **What:** take the worst 10% of results by ΔE. Each person classifies a third into: reference mismatch, segmentation error, critic misjudgement, tool limit. Pick eight qualitative cases, including failures.
   - **Done when:** `docs/error-analysis.md` has the counts and the eight cases with images.
-  - Draft with proposed classes in docs/error-analysis.md; the team still has to classify and add images.
+  - Finalized `team_label` in `results/error_cases.csv`, updated `docs/error-analysis.md`, and added `scripts/make_error_figs.py` to generate the 8 report figures locally without committing FiveK pixels.
 
 - [x] **(A) Cost table**
   - **What:** per image: seconds, VLM calls, tokens, GPU memory.
@@ -324,14 +324,16 @@
   - **What:** the loop diagram, an example trace, the results tables, the K sweep plot, the ablation table, the critic-versus-truth figure and the eight qualitative cases.
   - **Done when:** every figure is referenced in the text and readable in print.
 
-- [ ] **(A) README**
+- [x] **(A) README**
   - **What:** what the project is, install steps, how to download data, how to run the demo, the exact commands that reproduce each table, the results summary, and the dataset licences.
   - **Done when:** a teammate clones the repo on a clean folder and reproduces one table by following only the README.
+  - Verified from a fresh clone on Linux + RTX 5080 (302 passed, `report_week5.py --split test --first 100` reproduced `results/exp1_k_sweep_test.csv` with zero diff); updated with frozen test-split tables.
 
 - [ ] **(B) Repo cleanup**
   - **What:** remove datasets, API keys and large files, pin package versions, delete dead code, tag `v1.0`.
   - **Why:** leaked keys and committed datasets are the two most common repo mistakes.
   - **Done when:** a search for keys finds nothing, and the repo is small enough to clone quickly.
+  - Secret scan clean, zero dataset/cache files tracked, `.git` is 22 MB, dependencies pinned in `uv.lock`; remaining: tag `v1.0` once final PRs and report PDF are merged.
 
 - [ ] **(C) Demo**
   - **What:** rehearse the five-minute script: style only (with the expert's real retouch next to ours), the umbrella instruction, both together on an Unsplash photo, one failure and the critic's diagnosis, and the ablation chart. Keep cached traces for every demo input so it works without the network.

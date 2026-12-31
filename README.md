@@ -3,7 +3,7 @@
 An agent that gives a photo the look of reference images: a vision-language model plans an edit,
 tools apply it, a critic scores it, and the loop repeats until the result is good enough.
 
-**Status:** week 5, experiments and ablations on the dev set; the test splits are still untouched. Plan and task owners: [Todo.md](Todo.md).
+**Status:** week 6, experiments complete on dev and frozen test splits; ready for report and demo. Plan and task owners: [Todo.md](Todo.md).
 
 ## Setup
 
@@ -140,9 +140,11 @@ uv run python scripts/run_magicbrush.py --limit 30
 uv run python -m nbconvert --to notebook --execute --inplace notebooks/final.ipynb
 ```
 
-### Test runs (the team, after the code is frozen)
+### Test runs (frozen test splits — completed)
 
-Not run yet. Experiment 1 on the first 100 test ids (raise `--first` up to 200), K = 5 then the sweep:
+The frozen test-split runs have been executed and committed under `results/` (PR #21). On Linux/bash,
+replace the PowerShell `foreach ($c in ...)` loops below with `for c in ...; do ...; done`.
+Experiment 1 on the first 100 test ids (raise `--first` up to 200), K = 5 then the sweep:
 
 ```powershell
 foreach ($c in "b0","b1","start_only","b2","agent_start_steer") { uv run python scripts/run_experiment.py --config configs/$c.yaml --split test --first 100 --allow-test }
@@ -352,9 +354,34 @@ only (on LPIPS, `region_match` start alone is worse, p = 0.012). What the rows s
 - More references help B1 and, a little, the start. Beyond 5 little changes.
 - On all 50 dev ids: B1 19.78, 16.76, 16.16, 16.09 and the start 10.60, 10.25, 10.04, 10.05.
 
-**Experiment 2, MagicBrush instruction edits**, first 30 dev turns (`results/exp2_summary.csv`, with
-intervals). L1, L2, CLIP-I and DINO are against MagicBrush's target; leakage is mean Lab change
-outside its mask; "judged done" is the VLM's mark of 4 or 5.
+- **Experiment 1 on the frozen test split** (first 100 FiveK test ids, `results/exp1_k_sweep_test.csv`,
+  `results/k_sweep_test.png`, ΔE00 mean with 95% bootstrap CI):
+
+![Test-split colour error against the number of references](results/k_sweep_test.png)
+
+| First 100 test ids | K = 1 | K = 3 | K = 5 | K = 10 |
+|---|---:|---:|---:|---:|
+| B0, no edit | 9.58 (8.77 to 10.46) | 9.58 (8.77 to 10.46) | 9.58 (8.77 to 10.46) | 9.58 (8.77 to 10.46) |
+| B1, histogram match | 19.99 (18.50 to 21.59) | 16.62 (15.50 to 17.79) | 15.82 (14.77 to 16.90) | 15.20 (14.26 to 16.17) |
+| B2, single VLM call | 16.89 (15.57 to 18.32) | 15.27 (14.11 to 16.45) | 14.51 (13.53 to 15.52) | 13.79 (12.89 to 14.72) |
+| agent's start alone | 9.55 (8.83 to 10.33) | 9.17 (8.47 to 9.94) | 9.07 (8.39 to 9.83) | 8.98 (8.28 to 9.75) |
+| **agent** | 10.66 (9.82 to 11.54) | 9.30 (8.59 to 10.05) | 9.11 (8.42 to 9.85) | 9.00 (8.34 to 9.72) |
+
+- At K = 5 the loop adds nothing over its first step (9.11 vs. 9.07), and at K = 1 it measurably
+  worsens test quality (+1.11 ΔE00 over start alone).
+
+**Experiment 2, MagicBrush instruction edits**, first 30 dev turns (`results/exp2_summary.csv`) and
+all 150 frozen test turns (`results/exp2_summary_test.csv`, with intervals). L1, L2, CLIP-I and DINO
+are against MagicBrush's target; leakage is mean Lab change outside its mask; "judged done" is the
+VLM's mark of 4 or 5.
+
+| System (150 test turns) | L1 ↓ | L2 ↓ | CLIP-I ↑ | DINO ↑ | CLIP in mask ↑ | leakage ↓ | judged done |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| no edit | 0.045 | 0.017 | 0.936 | 0.905 | 0.245 | 0.00 | 17% |
+| single editor pass | 0.088 | 0.034 | 0.908 | 0.850 | 0.254 | 9.81 | 26% |
+| ground, edit, judge, retry | 0.051 | 0.020 | 0.937 | 0.903 | 0.250 | 1.44 | 30% |
+
+Dev sample (30 dev turns, `results/exp2_summary.csv`):
 
 | System | L1 ↓ | L2 ↓ | CLIP-I ↑ | DINO ↑ | CLIP in mask ↑ | leakage ↓ | judged done | s/turn |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -372,7 +399,9 @@ outside its mask; "judged done" is the VLM's mark of 4 or 5.
   mask is no higher than for the single pass, and judged success is the same.
 - **The judge is not a measure here**: it calls 23% of *unchanged* photos done. It is also the model
   that picks the loop's attempt. The loop does not verify instruction edits.
-- CLIP-T is not computed (the data carries no caption of the target). Test turns not run.
+- CLIP-T is not computed (the data carries no caption of the target). On the 150 frozen test turns
+  (table above), agent vs. single-pass success (30% vs. 26%, p = 0.29) is not a reliable difference,
+  and the judge still marks 17% of unchanged test photos as done.
 
 **Experiment 3, a reference look plus an instruction**, 30 Unsplash photos, 5 "sunset" references, no
 ground truth (`results/exp3_unsplash/`). Means with 95% bootstrap intervals; the marks (1 to 5) are from
