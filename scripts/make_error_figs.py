@@ -31,6 +31,13 @@ EXTRA_CASES = [
     ("a2324-IMG_1266", "Best dev result"),
 ]
 
+SELECTED_4_IDS = (
+    "a4478-IMG_4607",
+    "a1509-dvf_034",
+    "a4715-Duggan_090503_8760",
+    "a3570-IMG_6624",
+)
+
 
 def _load(path: Path) -> np.ndarray:
     with Image.open(path) as img:
@@ -106,9 +113,14 @@ def render_contact_sheet(
     metrics: pd.DataFrame,
     outputs_dir: Path,
     dest: Path,
+    filename: str = "all_8_cases.png",
+    fig_height: float | None = None,
 ) -> Path:
-    """Save a compact 8-row overview figure (Input | Agent | Expert C) for the report PDF."""
-    fig, axes = plt.subplots(len(cases), 3, figsize=(9.5, 16.5), layout="constrained")
+    """Save a multi-row overview figure (Input | Agent | Expert C) for the report PDF."""
+    height = fig_height if fig_height is not None else max(4.2, 2.05 * len(cases))
+    fig, axes = plt.subplots(len(cases), 3, figsize=(9.5, height), layout="constrained")
+    if len(cases) == 1:
+        axes = np.asarray([axes])
     col_titles = ["Input", "Agent (agent_start_steer)", "Expert C (target)"]
     for col, title in enumerate(col_titles):
         axes[0, col].set_title(title, fontsize=10, fontweight="bold")
@@ -131,7 +143,7 @@ def render_contact_sheet(
                               labelpad=85, va="center", ha="right")
 
     dest.mkdir(parents=True, exist_ok=True)
-    out_path = dest / "all_8_cases.png"
+    out_path = dest / filename
     fig.savefig(out_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     return out_path
@@ -176,6 +188,17 @@ def main() -> None:
         print(f"wrote {saved}")
     sheet = render_contact_sheet(cases, metrics=metrics, outputs_dir=outputs_dir, dest=args.out)
     print(f"wrote {sheet}")
+    case_map = dict(cases)
+    selected = [(cid, case_map[cid]) for cid in SELECTED_4_IDS if cid in case_map]
+    compact = render_contact_sheet(
+        selected,
+        metrics=metrics,
+        outputs_dir=outputs_dir,
+        dest=args.out,
+        filename="selected_4_cases.png",
+        fig_height=8.2,
+    )
+    print(f"wrote {compact}")
 
 
 if __name__ == "__main__":

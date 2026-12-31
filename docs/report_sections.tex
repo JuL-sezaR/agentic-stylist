@@ -1,152 +1,220 @@
 % Publication-ready LaTeX sections for the Agentic Stylist final report.
 % Requires: \usepackage{booktabs, graphicx, amsmath}
+% Structured for a 6-page main body (references and appendix excluded).
 % All numerical results are cross-checked against committed CSVs under results/.
 
 \section{System Architecture}
 \label{sec:system}
 
-\texttt{agentic-stylist} is an iterative, critic-guided photo styling and editing agent that runs
+\texttt{agentic-stylist} is an iterative, critic-guided photo styling and editing agent running
 entirely on a single consumer GPU (zero API cost). Given an input photograph, an optional set of
-$K$ reference photographs defining a target visual look, and/or a natural-language editing
-instruction, a top-level router (\texttt{src/agent/router.py}) dispatches the request to the
-style path, the instruction path, or both (applying style first, then the local instruction edit).
+$K$ reference photographs, and/or a natural-language instruction, a router
+(\texttt{src/agent/router.py}) dispatches to the style path, the instruction path, or both (style
+first, then local edit).
 
 \subsection{Perceive--Plan--Act--Check--Stop Loop}
-For reference-guided styling, the agent operates on a $512$-pixel working copy of the input photo
-and executes up to $4$ rounds (total budget $8$ VLM calls, patience $2$, improvement threshold
-$\varepsilon = 0.02$):
+For reference-guided styling, the agent works at $512$\,px for up to $4$ rounds (budget $8$ VLM
+calls, patience $2$, gain threshold $\varepsilon = 0.02$):
 \begin{enumerate}
-    \item \textbf{Perceive:} Compute a numeric \emph{style profile}
-    (\texttt{src/tools/profile.py}) from the $K$ reference images: equal-weight pooled CIELAB
-    histograms, channel means and standard deviations, a subsampled Lab pixel cloud, and a unit-norm
-    CLIP image centroid (\texttt{openai/clip-vit-base-patch32}). To avoid cold-start colour drift,
-    the loop starts from a gentle fixed match (\texttt{moment\_match} at $\alpha = 0.25$) whenever
-    that starting state passes all hard content limits.
-    \item \textbf{Plan:} A local vision-language model (\texttt{qwen3.5:9b} Q4\_K\_M via Ollama,
-    $\sim 5.8$\,GB VRAM, temperature $0$, \texttt{presence\_penalty} $0$) receives the current best
-    image, up to three reference thumbnails, a measured summary table comparing six Lab statistics
-    (5th/50th/95th lightness percentiles, lightness std, mean chroma, mean $b^*$) against the
-    references' leave-one-out spread, an issue-to-knob mapping table, and the action history. It
-    outputs a Pydantic-validated JSON tool call. By default (\texttt{steered=True}), slider
-    directions for \texttt{param\_edit} are constrained to follow the measured signs (at most two
-    knobs per step). Identical repeated calls on the same best state are skipped in code.
-    \item \textbf{Act:} The tool registry (\texttt{src/tools/registry.py}) executes the validated
-    call on the current best image. Every VLM request is cached atomically on disk
-    (\texttt{.cache/vlm/}) keyed by prompt, schema, model, options, and ordered image SHA-256
-    hashes for bit-exact reproducibility.
+    \item \textbf{Perceive:} Build a numeric \emph{style profile} (\texttt{src/tools/profile.py})
+    from the $K$ references (pooled CIELAB histograms, means/stds, subsampled Lab cloud, and a
+    unit-norm CLIP centroid~\cite{radford2021clip}). To avoid cold-start drift, the loop starts
+    from a gentle fixed match (\texttt{moment\_match}~\cite{reinhard2001color}, $\alpha = 0.25$)
+    whenever it passes all hard content limits.
+    \item \textbf{Plan:} A local VLM (\texttt{qwen3.5:9b} Q4\_K\_M via Ollama~\cite{qwen2026qwen35},
+    $\sim 5.4$\,GB VRAM, temperature $0$, \texttt{presence\_penalty} $0$) sees the current best
+    photo, up to three reference thumbnails, a measured six-statistic Lab table (5th/50th/95th
+    lightness percentiles, lightness std, mean chroma, mean $b^*$) against the references'
+    leave-one-out spread, an issue-to-knob table, and action history, and outputs a
+    Pydantic-validated JSON tool call. With default steering (\texttt{steered=True}),
+    \texttt{param\_edit} slider signs follow the measured table (at most two knobs per step), and
+    identical repeated calls on the same best state are skipped.
+    \item \textbf{Act:} The tool registry (\texttt{src/tools/registry.py}) runs the validated call
+    on the current best image; every VLM reply is cached atomically on disk (\texttt{.cache/vlm/}).
     \item \textbf{Check:} A deterministic \emph{numeric critic} (\texttt{src/eval/critic.py})
-    evaluates hard content-preservation limits relative to the original input: LPIPS $\le 0.234$,
-    edge SSIM $\ge 0.773$, lightness tone-order Spearman correlation $\ge 0.98$, and newly clipped
-    pixels $\le 24.8\%$. Eligible candidates are ranked by
+    enforces hard content limits against the original input: LPIPS~\cite{zhang2018lpips}
+    $\le 0.234$, edge SSIM~\cite{wang2004ssim} $\ge 0.773$, lightness rank correlation $\ge 0.98$,
+    and newly clipped pixels $\le 24.8\%$. Eligible candidates are ranked by
     \begin{equation}
-        S(x) = -d_{\text{style}}(x, \mathcal{R}) - w_{\text{edit}} \, \Delta_{\text{stat}}(x, x_{\text{start}}) - w_{\text{res}} \, \frac{\|\text{Lab}(x) - \text{Lab}(x_{\text{start}})\|_2}{10},
+        S(x) = -d_{\text{style}}(x, \mathcal{R}) - w_{\text{edit}}\,\Delta_{\text{stat}}(x, x_{\text{start}}) - w_{\text{res}}\,\frac{\|\text{Lab}(x) - \text{Lab}(x_{\text{start}})\|_2}{10},
     \end{equation}
-    where $d_{\text{style}}$ is the weighted distance outside the references' leave-one-out spread
-    and $w_{\text{edit}} = 0.5$, $w_{\text{res}} = 0.02$. A VLM judge (\texttt{src/agent/judge.py})
-    provides a veto only: it rejects badly damaged outputs (\texttt{naturalness} $= 1$) and can
-    block early acceptance, but can never override a failed hard limit.
-    \item \textbf{Stop and Return Best-So-Far:} The loop halts on acceptance
-    ($d_{\text{style}} \le 0.05$ with judge approval), after $2$ consecutive rounds with score gain
-    $< \varepsilon$, on a \texttt{no\_change} proposal, or at the round/call budget, and always
-    returns the highest-scoring eligible image seen.
+    with $w_{\text{edit}} = 0.5$ and $w_{\text{res}} = 0.02$. A VLM judge
+    (\texttt{src/agent/judge.py}) acts as a veto only: it rejects badly damaged outputs
+    (\texttt{naturalness} $= 1$) and can block early acceptance, but never overrides a failed hard
+    limit.
+    \item \textbf{Stop:} The loop halts on acceptance ($d_{\text{style}} \le 0.05$ with judge
+    approval), $2$ stalled rounds ($< \varepsilon$ gain), \texttt{no\_change}, or budget exhaustion,
+    always returning the highest-scoring eligible image seen.
 \end{enumerate}
 
-\subsection{Interpretable Tool Belt and Masked Local Edits}
-Global colour tools (\texttt{src/tools/color.py}) all accept a blending strength $\alpha \in [0,1]$:
-Lab histogram matching (\texttt{hist\_match}), Reinhard mean/std transfer (\texttt{moment\_match}),
-lightness-only percentile matching (\texttt{tone\_match}), sliced optimal-transport transfer
-(\texttt{ot\_transfer}), and photo-editor sliders (\texttt{param\_edit}: exposure, contrast,
-temperature, tint, saturation, shadows, highlights). For semantic awareness,
-\texttt{region\_match} (\texttt{src/tools/segment.py}, \texttt{src/tools/region.py}) segments
-images into six classes (sky, skin, foliage, water, buildings, other) using
-\texttt{segformer-b2-finetuned-ade-512-512} plus a YCrCb skin filter, matches each class to the
-same class in the references with guided-filter edge feathering, and falls back to global matching
-for missing or small ($<2\%$) regions.
+\subsection{Tool Belt, Masked Local Edits, and Full-Resolution Transfer}
+Global colour tools (\texttt{src/tools/color.py}, all taking $\alpha \in [0,1]$) include
+\texttt{hist\_match}, \texttt{moment\_match}~\cite{reinhard2001color}, \texttt{tone\_match},
+\texttt{ot\_transfer}, and \texttt{param\_edit} (exposure, contrast, temperature, tint, saturation,
+shadows, highlights). \texttt{region\_match} (\texttt{src/tools/region.py}) segments six semantic
+classes via SegFormer plus a YCrCb skin filter with guided-filter feathering, and is evaluated in
+ablations rather than offered to the default planner.
 
-Instruction edits (\texttt{src/agent/instruct.py}) ground the target phrase to a binary mask via
-\texttt{CIDAS/clipseg-rd64-refined} (\texttt{src/tools/ground.py}), run MagicBrush-tuned
-InstructPix2Pix (\texttt{vinesmsuic/magicbrush-jul7}, \texttt{src/tools/edit.py}) with the
-pipeline safety checker enabled, and composite the edit strictly inside the mask with a soft inner
-rim so pixels outside the mask stay byte-identical. Up to $3$ retry attempts adjust mask dilation
-or re-ground the target phrase based on VLM judge feedback; outputs are always labelled
-\emph{``best attempt, please check''} because the VLM judge cannot reliably verify instruction
-edits.
-
-\subsection{Full-Resolution Transfer}
-\label{sec:fullres}
-To avoid upscaling artefacts and preserve native camera textures, the agent runs at $512$\,px and
-transfers the accepted transform to the full-resolution photograph (\texttt{src/tools/fullres.py}):
-\begin{itemize}
-    \item \textbf{Global edits (3D RGB LUT):} A regularized $17^3 \times 3$ residual lookup table
-    is fitted by sparse least squares from the low-resolution pair and applied strip-wise to the
-    full image. Across $12$ FiveK photographs ($\sim 10.1$\,MP average,
-    \texttt{results/fullres/summary.csv}), 3D LUT transfer achieves a high-frequency detail
-    correlation of $\mathbf{0.984}$ (energy ratio $1.092$, $\Delta E_{00} = 0.674$ against the
-    accepted $512$\,px result), versus only $0.265$ correlation for naive upscaling.
-    \item \textbf{Spatially varying edits (Bilateral Guided Upsampling):} Because a global 3D LUT
-    cannot map identical RGB values differently across regions (e.g.\ \texttt{region\_match}), we
-    also provide Bilateral Guided Upsampling~\cite{chen2016bgu} fitting a $(16 \times 16 \times 8)$
-    spatial-luma grid of $3 \times 4$ residual affine transforms with 3D smoothness and ridge
-    regularization. On $2$K region-varying test edits, the bilateral grid lowers mean RGB error from
-    $3.3\text{--}4.1$ (3D LUT) down to $\mathbf{0.5\text{--}0.7}$ ($\sim 2.4\text{--}2.9$\,s on CPU),
-    while keeping 3D LUT as the faster default ($0.4\text{--}0.8$\,s) for global edits.
-    \item \textbf{Local instruction edits:} Only the masked region is bicubically upsampled and
-    composited into the full-resolution original using smooth linear mask upsampling ($\ge 0.5$
-    threshold) to avoid nearest-neighbour staircase edges, preserving $1.000$ detail correlation
-    outside the mask.
-\end{itemize}
+Instruction edits (\texttt{src/agent/instruct.py}) ground the target phrase via
+CLIPSeg~\cite{luddecke2022clipseg}, run MagicBrush-tuned
+InstructPix2Pix~\cite{brooks2023instructpix2pix,zhang2023magicbrush} with its safety checker
+enabled, and composite strictly inside the mask so outside pixels stay byte-identical. Up to $3$
+attempts adjust mask dilation or re-ground the target from VLM judge feedback; outputs are always
+labelled \emph{``best attempt, please check''}. Accepted $512$\,px global or local transforms are
+transferred back to native camera resolution via 3D RGB LUT, Bilateral Guided
+Upsampling~\cite{chen2016bgu}, or masked upsampling (Appendix~\ref{app:fullres}).
 
 \section{Experimental Setup}
 \label{sec:setup}
 
-\subsection{Datasets, Rendering, and Leak-Free Splits}
-We evaluate on three benchmarks with strict licence compliance (no dataset pixels are committed to
-the repository):
-\begin{enumerate}
-    \item \textbf{MIT-Adobe FiveK}~\cite{bychkovsky2011fivek} (few-shot expert retouching):
-    We sample $400$ photographs and target Expert~C. Every camera DNG is rendered with a single
-    pinned \texttt{rawpy} 0.28.0 sRGB pipeline (\texttt{use\_camera\_wb=True}, 8-bit sRGB curve,
-    auto-brightness), while 16-bit ProPhoto~RGB expert TIFFs are converted via their embedded ICC
-    matrix and Bradford D50$\to$D65 adaptation. SIFT + phase-correlation alignment resolves
-    Lightroom crop differences to $\le 1$\,px at $1024$\,px ($1$ test ID fails alignment, leaving
-    $199$ usable test images). Seeded disjoint splits allocate $50$ dev images, $200$ frozen test
-    images (first $100$ evaluated for the K-sweep), and $150$ reference-pool images. Target
-    retouches are never exposed to the system, and unit tests enforce zero ID overlap between
-    targets and references.
-    \item \textbf{MagicBrush}~\cite{zhang2023magicbrush} (instruction editing): First-turn edits
-    only, split disjointly by source image into $30$ dev turns and $150$ frozen test turns.
-    \item \textbf{Unsplash Lite \& Stock Human-Study Set} (compound style + instruction): $30$
-    Unsplash Lite photographs paired with $5$ shared ``sunset'' references and scene-specific
-    instructions (kept strictly internal per Unsplash Dataset Terms). For the blind human study, we
-    assembled $22$ stock photographs (Unsplash/Pexels normal licences) and $5$ Pexels references so
-    that human evaluators never view restricted Unsplash Lite images.
-\end{enumerate}
+\paragraph{Datasets and leak-free splits.}
+No dataset pixels are committed to git; rendering and alignment details are in
+Appendix~\ref{app:rendering}.
+\begin{itemize}
+    \item \textbf{MIT-Adobe FiveK}~\cite{bychkovsky2011fivek} (few-shot Expert~C retouching):
+    $400$ photographs split disjointly into $50$ dev, $200$ frozen test, and $150$ reference-pool
+    images. All FiveK test results ($K=5$ and the $K$-sweep) evaluate the \textbf{first $100$
+    frozen test images}.
+    \item \textbf{MagicBrush}~\cite{zhang2023magicbrush} (first-turn local instruction edits):
+    split disjointly by source image into $50$ dev turns ($30$ run during development) and $150$
+    frozen test turns.
+    \item \textbf{Unsplash Lite \& Stock Human-Study Set}~\cite{unsplashlite}: $30$ Unsplash Lite
+    photographs ($+5$ sunset references) for automated compound evaluation, and $22$ stock
+    photographs ($+5$ Pexels references) for the blind human study so restricted Unsplash Lite
+    images are never shown to raters.
+\end{itemize}
 
-\subsection{Baselines, Metrics, and Statistical Protocol}
-On FiveK we compare the full agent (\texttt{agent\_start\_steer}) against: \textbf{B0} (no edit),
-\textbf{B1} (full-strength \texttt{hist\_match}), \textbf{B1@0.25} (low-strength
-\texttt{hist\_match}), \textbf{start\_only} (\texttt{moment\_match} at $\alpha = 0.25$, isolating
-the loop's marginal contribution), and \textbf{B2} (single-pass VLM planner). FiveK quality is
-measured with PSNR ($\uparrow$), SSIM ($\uparrow$), CIEDE2000 $\Delta E_{00}$ ($\downarrow$), and
-AlexNet LPIPS ($\downarrow$) across $K \in \{1, 3, 5, 10\}$ references. MagicBrush is evaluated
-with L1, L2, CLIP-I, DINO (\texttt{dino-vits16}), CLIP-in-mask, out-of-mask Lab leakage, and
-VLM-judged success ($\ge 4/5$). All summary tables report means with $95\%$ bootstrap confidence
-intervals, paired Wilcoxon signed-rank $p$-values against the baseline, and per-image win rates.
+\paragraph{Baselines, metrics, and statistics.}
+On FiveK test we compare the full agent (\texttt{agent\_start\_steer}) against \textbf{B0} (no
+edit), \textbf{B1} (full-strength \texttt{hist\_match}), \textbf{B2} (single-pass VLM planner), and
+\textbf{start\_only} (\texttt{moment\_match} at $\alpha = 0.25$, isolating the loop's marginal
+value); \textbf{B1@0.25} was evaluated on dev only. FiveK metrics are PSNR ($\uparrow$),
+SSIM~\cite{wang2004ssim} ($\uparrow$), CIEDE2000 $\Delta E_{00}$~\cite{sharma2005ciede2000}
+($\downarrow$), and AlexNet LPIPS~\cite{zhang2018lpips} ($\downarrow$) across
+$K \in \{1, 3, 5, 10\}$. MagicBrush metrics are L1, L2, CLIP-I~\cite{radford2021clip},
+DINO~\cite{caron2021dino}, CLIP-in-mask, out-of-mask Lab leakage, and VLM-judged success
+($\ge 4/5$). All comparisons report means with $95\%$ bootstrap CIs ($10\,000$ resamples) and
+paired Wilcoxon signed-rank $p$-values.
 
-\section{Experiment 3: Compound Requests and Human Study}
-\label{sec:exp3}
+\section{Results}
+\label{sec:results}
 
-Experiment~3 tests compound requests combining a target reference look ($5$ sunset references) with
-a local text instruction on $30$ Unsplash Lite photographs (no ground truth). We compare our agent
-against a single-pass baseline (B2 style call followed by one unverified InstructPix2Pix pass,
-same models at $512$\,px). To avoid same-family judge bias, outputs are scored by an independent
-local VLM from a different model family (\texttt{ministral-3:8b}), with every A/B pair asked twice
-under swapped presentation order.
+\subsection{Experiment 1: Few-Shot Style Transfer (FiveK Test, $N=100$)}
+Table~\ref{tab:fivek_test} reports frozen FiveK test performance at $K=5$, and
+Table~\ref{tab:ksweep_test} summarizes $\Delta E_{00}$ across $K \in \{1, 3, 5, 10\}$. At $K=5$,
+the full agent outperforms single-call B2 by a wide, statistically significant margin
+($-5.40\,\Delta E_{00}$, $95\%$ CI $[-6.41, -4.39]$, $p = 1.6\times 10^{-14}$, $86\%$ win rate) at
+$2.4\times$ the cold-cache latency ($12.5$\,s vs.\ $5.2$\,s per photo, $3.2$ vs.\ $1.0$ VLM calls,
+\texttt{results/cost.csv}). However, nearly all of this gain comes from the non-agentic starting
+step: \texttt{start\_only} achieves $\Delta E_{00} = 9.07$ versus $9.11$ for the full agent, and
+at $K=1$ the loop degrades quality ($10.66$ vs.\ $9.55$, $+1.11\,\Delta E_{00}$). Over doing
+nothing (B0, $9.58$), the agent's small lead ($-0.47\,\Delta E_{00}$) is modest relative to the
+$95\%$ CI width.
 
 \begin{table}[t]
 \centering
-\caption{Experiment~3 on $30$ Unsplash compound requests (mean and $95\%$ bootstrap CI). Independent judge: \texttt{ministral-3:8b}.}
+\caption{Experiment~1 on the first $100$ frozen FiveK test images ($K=5$; mean and $95\%$ bootstrap CI). $\Delta\Delta E_{00}$ and $p$ are paired against B2.}
+\label{tab:fivek_test}
+\small
+\begin{tabular}{lccccc}
+\toprule
+System & PSNR $\uparrow$ & SSIM $\uparrow$ & $\Delta E_{00}$ $\downarrow$ (95\% CI) & LPIPS $\downarrow$ & $\Delta\Delta E_{00}$ vs.\ B2 ($p$) \\
+\midrule
+B0 (no edit)        & $20.29$ & $0.820$ & $9.58\,(8.77\text{--}10.46)$ & $0.121$ & $-4.93$ ($3.0\times 10^{-10}$) \\
+B1 (hist match)     & $16.12$ & $0.674$ & $15.82\,(14.77\text{--}16.90)$ & $0.285$ & $+1.31$ ($1.4\times 10^{-4}$) \\
+B2 (one VLM call)   & $17.19$ & $0.738$ & $14.51\,(13.53\text{--}15.52)$ & $0.227$ & --- \\
+\texttt{start\_only} & $20.84$ & $0.826$ & $\mathbf{9.07}\,(8.39\text{--}9.83)$ & $\mathbf{0.117}$ & $-5.44$ ($7.7\times 10^{-14}$) \\
+Full agent          & $\mathbf{20.93}$ & $\mathbf{0.827}$ & $9.11\,(8.42\text{--}9.85)$ & $0.120$ & $-5.40$ ($1.6\times 10^{-14}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{FiveK test $K$-sweep ($N=100$): mean $\Delta E_{00}$ ($\downarrow$) across reference counts.}
+\label{tab:ksweep_test}
+\small
+\begin{tabular}{lcccc}
+\toprule
+System & $K=1$ & $K=3$ & $K=5$ & $K=10$ \\
+\midrule
+B0 (no edit)        & $9.58$ & $9.58$ & $9.58$ & $9.58$ \\
+B1 (hist match)     & $19.99$ & $16.62$ & $15.82$ & $15.20$ \\
+B2 (one VLM call)   & $16.89$ & $15.27$ & $14.51$ & $13.79$ \\
+\texttt{start\_only} & $\mathbf{9.55}$ & $\mathbf{9.17}$ & $\mathbf{9.07}$ & $\mathbf{8.98}$ \\
+Full agent          & $10.66$ & $9.30$ & $9.11$ & $9.00$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation Study (FiveK Dev, $N=20$, $K=5$)}
+Table~\ref{tab:ablations} isolates each component on the first $20$ FiveK dev images
+(\texttt{results/ablation.csv}). Removing the VLM judge (\texttt{numeric critic only}) changes
+$\Delta E_{00}$ by $-0.02$ while halving VLM calls ($1.75$ vs.\ $3.25$); removing the critic
+entirely (\texttt{single round, no critic}) worsens $\Delta E_{00}$ by $+0.55$; replacing numeric
+statistics with VLM-written reference descriptions (\texttt{words for ref numbers}) adds $+0.18$;
+and starting from \texttt{region\_match} degrades $\Delta E_{00}$ ($+0.25$ alone, $+0.55$ with
+loop) and LPIPS ($p = 0.012$). Crucially, \texttt{start alone} ($9.51$) again matches or slightly
+beats the full agent ($9.57$, $p = 0.50$).
+
+\begin{table}[t]
+\centering
+\caption{Component ablations on FiveK dev ($N=20$, $K=5$). $\Delta\Delta E_{00}$ is relative to the full agent.}
+\label{tab:ablations}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Variant & PSNR $\uparrow$ & $\Delta E_{00}$ $\downarrow$ & LPIPS $\downarrow$ & $\Delta\Delta E_{00}$ & Calls & Edited \\
+\midrule
+Full agent (steered, no region)     & $20.50$ & $9.57$ & $\mathbf{0.126}$ & --- & $3.25$ & $5/20$ \\
+Start alone, no loop                & $\mathbf{20.55}$ & $\mathbf{9.51}$ & $0.127$ & $-0.06$ & $0.00$ & --- \\
+Single round, no critic             & $20.17$ & $10.12$ & $0.130$ & $+0.55$ & $1.00$ & $17/20$ \\
+Numeric critic only (no judge)      & $\mathbf{20.55}$ & $9.56$ & $0.127$ & $-0.02$ & $1.75$ & $4/20$ \\
+VLM critic only (no hard limits)    & $20.36$ & $9.71$ & $0.129$ & $+0.14$ & $4.40$ & $3/20$ \\
+\texttt{region\_match} start alone  & $20.31$ & $9.82$ & $0.145$ & $+0.25$ & $0.00$ & --- \\
+Agent starting from \texttt{region\_match} & $20.23$ & $10.12$ & $0.137$ & $+0.55$ & $3.65$ & $10/20$ \\
+Agent without steering              & $20.48$ & $9.63$ & $0.127$ & $+0.05$ & $3.65$ & $2/20$ \\
+Words for reference numbers         & $20.40$ & $9.76$ & $0.128$ & $+0.18$ & $4.60$ & $1/20$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experiment 2: Instruction-Guided Local Editing (MagicBrush Test, $N=150$)}
+Table~\ref{tab:magicbrush_test} summarizes the $150$ frozen MagicBrush test turns
+(\texttt{results/exp2\_summary\_test.csv}). Masking sharply reduces out-of-mask Lab leakage
+($1.44$ vs.\ $9.81$, $p = 6.0\times 10^{-26}$) and improves L1 over the unmasked single pass
+($0.051$ vs.\ $0.088$), but \textbf{no edit achieves even better L1 ($0.045$ vs.\ agent $0.051$)}
+and L2 ($0.017$ vs.\ $0.020$) because most pixels are unchanged. VLM-judged task success shows no
+statistically reliable gain ($30.0\%$ vs.\ $26.0\%$, $p = 0.29$), and the same VLM judge marks
+$17.3\%$ of \emph{unedited} test photos ($23\%$ on dev) as completed.
+
+\begin{table}[t]
+\centering
+\caption{Experiment~2 on $150$ frozen MagicBrush test turns (mean and $95\%$ bootstrap CI).}
+\label{tab:magicbrush_test}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+System & L1 $\downarrow$ & L2 $\downarrow$ & CLIP-I $\uparrow$ & DINO $\uparrow$ & CLIP-mask $\uparrow$ & Leakage $\downarrow$ & Success $\uparrow$ \\
+\midrule
+No edit     & $\mathbf{0.045}$ & $\mathbf{0.017}$ & $0.936$ & $\mathbf{0.905}$ & $0.245$ & $\mathbf{0.00}$ & $17.3\%$ \\
+Single pass & $0.088$ & $0.034$ & $0.908$ & $0.850$ & $\mathbf{0.254}$ & $9.81$ & $26.0\%$ \\
+Agent       & $0.051$ & $0.020$ & $\mathbf{0.937}$ & $0.903$ & $0.250$ & $1.44$ & $\mathbf{30.0\%}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experiment 3: Compound Requests and Human Study}
+Experiment~3 combines a $5$-reference sunset look with a local instruction on $30$ Unsplash Lite
+photographs (no ground truth), comparing the agent against a single pass (B2 $+$ one unmasked
+InstructPix2Pix pass) under an independent cross-family VLM judge (\texttt{ministral-3:8b},
+order-swapped on every pair).
+
+\begin{table}[t]
+\centering
+\caption{Experiment~3 on $30$ Unsplash compound requests (mean and $95\%$ CI). Judge: \texttt{ministral-3:8b}.}
 \label{tab:exp3}
+\small
 \begin{tabular}{lccccc}
 \toprule
 System & Style dist.\ $\downarrow$ & Edit size & Instr.\ done $\uparrow$ & Naturalness $\uparrow$ & s/photo \\
@@ -158,50 +226,114 @@ Agent       & $0.189\,(0.12\text{--}0.27)$ & $17.6$ & $1.97\,(1.53\text{--}2.47)
 \end{tabular}
 \end{table}
 
-\paragraph{Automated judge results.}
-As shown in Table~\ref{tab:exp3}, the agent shows no measurable gain over the single pass in style
-distance ($+0.016$, $95\%$ CI $[-0.064, +0.091]$, $p = 0.60$), instruction completion ($0.00$,
-$[-0.33, +0.33]$, $p = 1.00$), or style match ($-0.10$, $[-0.33, +0.13]$, $p = 0.41$), while
-requiring $4.3\times$ more runtime ($61.8$\,s vs.\ $14.4$\,s, $6.4$ vs.\ $1.0$ VLM calls). The agent
-edits more conservatively (smaller edit size on $29/30$ photos) and is rated more natural ($+0.53$,
-$[0.13, 0.93]$, $p = 0.018$), though the unedited photo scores highest ($4.40$), suggesting this
-reflects restraint rather than superior editing. Crucially, the independent VLM judge exhibited
-severe position bias: swapping A and B flipped its preference on $\mathbf{24/30}$ pairs, rendering
-its pairwise win rate ($0.43$, $[0.35, 0.50]$) inconclusive.
+As shown in Table~\ref{tab:exp3}, on Unsplash the agent yields no gain in style distance
+($+0.016$, $p = 0.60$), instruction completion ($0.00$, $p = 1.00$), or style match ($-0.10$,
+$p = 0.41$) while costing $4.3\times$ the runtime ($61.8$\,s vs.\ $14.4$\,s; $6.4$ vs.\ $1.0$ VLM
+calls). The agent is rated more natural ($+0.53$, $p = 0.018$), though unedited photos score
+highest ($4.40$), reflecting restraint. Swapping A/B order flipped \texttt{ministral-3:8b}'s
+preference on $24/30$ pairs, making its pairwise win rate ($0.43$, $[0.35, 0.50]$) inconclusive.
 
-\paragraph{Blind human study.}
-Twelve evaluators outside the team each judged $20$ randomized blind A/B pairs on the stock photo
-set ($240$ total responses; position balance $54.6\%$ A). The agent was preferred in
-$\mathbf{32.9\%}$ of responses ($95\%$ CI $[16.3\%, 50.8\%]$), winning $6$ photographs against
-$14$ for the single pass (paired Wilcoxon $p = 0.069$). Although the lean toward the single pass is
-not statistically significant at $\alpha = 0.05$, there is no evidence that the agentic loop
-outperforms a single pass. Inter-rater agreement was high ($\ge 11/12$ raters agreed on $14/20$
-photographs). Qualitatively, on $6$ of the $22$ study photos the agent's instruction loop returned
-no edit (applying only the style transfer); on $5$ of those $6$ it received only $1/60$ human votes,
-whereas on the $6$th the single pass hallucinated a replacement building and the agent won $11/12$.
-
-\paragraph{Compound routing failure.}
-Left unconstrained, the VLM router (\texttt{ask\_route}) selected \texttt{mode="instruction"} on
-all $30/30$ Unsplash requests and all $22/22$ human-study requests ($52/52$ total), dropping the
-reference look entirely. Experiment~3 forced \texttt{mode="both"} to isolate loop quality, exposing
-routing as a concrete failure mode in live compound use.
+In the blind human study ($12$ outside raters $\times$ $20$ stock pairs $= 240$ answers; $54.6\%$
+A), the agent was preferred in $\mathbf{32.9\%}$ of responses ($95\%$ CI $[16.3\%, 50.8\%]$),
+winning $6/20$ photos against $14/20$ for the single pass (Wilcoxon $p = 0.069$). On $6/22$ study
+photos the agent's instruction loop returned no edit; on $5$ of those $6$ it received only $1/60$
+votes, whereas on the $6$th the single pass hallucinated a building and the agent won $11/12$.
+Left unconstrained, the VLM router (\texttt{ask\_route}) chose \texttt{mode="instruction"} on all
+$52/52$ compound requests ($30/30$ Unsplash, $22/22$ stock), dropping the style path; Experiment~3
+forced \texttt{mode="both"} to isolate loop quality.
 
 \section{Error Analysis and Limitations}
 \label{sec:limitations}
 
-\subsection{Qualitative Error Analysis (Dev Set)}
-We inspected the worst $10\%$ of FiveK dev results ($5$ of $50$ images by $\Delta E_{00}$ for
-\texttt{agent\_start\_steer}, $K=5$) alongside three diagnostic cases: the image where the loop
-helped most (\texttt{a3570}, $\Delta E_{00}$ $9.82 \to 9.07$), the image where the loop hurt most
-(\texttt{a4715}, $7.77 \to 9.11$), and the best dev result (\texttt{a2324}, $4.49 \to 4.49$).
-Table~\ref{tab:errors} summarizes the finalized team classification (\texttt{results/error\_cases.csv},
-\texttt{docs/error-analysis.md}); side-by-side comparison strips can be regenerated locally via
-\texttt{scripts/make\_error\_figs.py} (FiveK pixels are excluded from git per licence).
+Inspecting the worst $10\%$ of FiveK dev cases ($5/50$ by $\Delta E_{00}$ for
+\texttt{agent\_start\_steer}, $K=5$) plus three diagnostic cases (\texttt{a3570} most helped,
+\texttt{a4715} most hurt, \texttt{a2324} best; Table~\ref{tab:errors} and
+Figure~\ref{fig:error_cases} in Appendix~\ref{app:errors}) shows that all five worst failures stem
+primarily from \textbf{reference mismatch}, compounded by \textbf{critic misjudgement} ($5/5$ worst
+cases, $48/50$ dev images overall). In every worst case, Expert~C made a strong scene-specific
+decision (e.g.\ low-key indoor portrait on \texttt{a4478}, warm-cast removal on \texttt{a0644},
+deep shadow lift on \texttt{a1509}) not inferable from unrelated reference scenes.
+
+\paragraph{Systemic limitations.}
+\begin{enumerate}
+    \item \textbf{Information ceiling in reference-only styling:} Across the first $100$ FiveK
+    test images ($K=5$), the loop ($\Delta E_{00} = 9.11$) does not improve over its non-agentic
+    starting step ($9.07$) and degrades quality at $K=1$ ($10.66$ vs.\ $9.55$). An oracle over our
+    existing tools reaches $\Delta E_{00} = 7.05$ on dev, which \emph{suggests} the bottleneck is
+    the signal from unpaired references rather than tool expressiveness.
+    \item \textbf{Critic misalignment:} The numeric critic ranks Expert~C's ground truth above the
+    agent on only $2/50$ dev images; its correlation with true quality comes mainly from penalizing
+    edit size rather than matching reference style.
+    \item \textbf{Unreliable VLM verification for instruction edits:} On MagicBrush ($150$ test
+    turns), the agent cuts leakage ($1.44$ vs.\ $9.81$ Lab) but still trails no edit on L1
+    ($0.051$ vs.\ $0.045$), shows no reliable success gain ($30\%$ vs.\ $26\%$, $p = 0.29$), and
+    faces a VLM judge that marks $17\%$ of unedited test photos ($23\%$ dev) as done.
+    \item \textbf{Latency and compound routing:} On FiveK, the loop adds $2.4\times$ latency over
+    one VLM call ($12.5$\,s vs.\ $5.2$\,s) while significantly beating B2 ($-5.40\,\Delta E_{00}$,
+    $p = 1.6\times 10^{-14}$), yet matches the $0.08$\,s \texttt{start\_only} step. On Unsplash
+    compound requests, the loop costs $4.3\times$ latency ($61.8$\,s vs.\ $14.4$\,s) with no
+    quality payoff, and the unconstrained router drops the style path on $52/52$ requests.
+    \item \textbf{Full-resolution boundary blending:} Bilateral Guided Upsampling~\cite{chen2016bgu}
+    handles spatially varying region edits that a global 3D LUT cannot, but its coarse spatial grid
+    still softens sharp region seams (Appendix~\ref{app:fullres}).
+\end{enumerate}
+
+\appendix
+
+\section{Full-Resolution Transfer}
+\label{app:fullres}
+To preserve native camera detail, the loops operate at $512$\,px and transfer the accepted edit to
+full resolution (\texttt{src/tools/fullres.py}; committed measurements in
+\texttt{results/fullres/summary.csv}):
+\begin{itemize}
+    \item \textbf{Global edits (3D RGB LUT):} A regularized $17^3 \times 3$ residual LUT is fitted
+    by sparse least squares from the low-resolution pair and applied strip-wise. Across $12$ FiveK
+    photos ($\sim 10.1$\,MP average), 3D LUT transfer achieves $\Delta E_{00} = 0.674$ against the
+    accepted $512$\,px result (unedited rendering floor $0.230$) and $0.984$ high-frequency detail
+    correlation (energy ratio $1.092$), versus $0.265$ for naive upscaling.
+    \item \textbf{Spatially varying edits (Bilateral Guided Upsampling):} For region-dependent
+    edits (e.g.\ \texttt{region\_match}) where identical RGB values map differently across space,
+    we provide Bilateral Guided Upsampling~\cite{chen2016bgu} fitting a $(16\times 16\times 8)$
+    spatial-luma grid of $3\times 4$ residual affine transforms with 3D smoothness and ridge
+    regularization; its coarse spatial grid smoothly blends across hard region seams.
+    \item \textbf{Local instruction edits:} Only the masked region is bicubically upsampled and
+    composited using smooth linear mask upsampling ($\ge 0.5$ threshold), achieving
+    $\Delta E_{00} = 0.301$ and $1.000$ outside-mask detail correlation across $6$ photos
+    ($\sim 9.5$\,MP average), versus $0.288$ for naive upscaling.
+\end{itemize}
+
+\section{Data Rendering and Alignment Details}
+\label{app:rendering}
+For MIT-Adobe FiveK~\cite{bychkovsky2011fivek}, every camera DNG is rendered with a pinned
+\texttt{rawpy} 0.28.0 sRGB pipeline (\texttt{use\_camera\_wb=True}, 8-bit sRGB curve,
+auto-brightness), while 16-bit ProPhoto~RGB Expert~C TIFFs are converted via their embedded ICC
+matrix and Bradford D50$\to$D65 adaptation. SIFT plus phase-correlation alignment resolves
+Lightroom crop differences to $\le 1$\,px at $1024$\,px ($1$ test ID fails alignment, leaving
+$199$ usable test IDs; all reported FiveK test tables use the first $100$ frozen test images).
+Unit tests enforce zero ID overlap between targets and references. For
+MagicBrush~\cite{zhang2023magicbrush}, first-turn edits are split disjointly by source image into
+$50$ dev turns ($30$ evaluated during development) and $150$ frozen test turns. For Experiment~3,
+$30$ Unsplash Lite~\cite{unsplashlite} photos stay strictly internal per dataset terms, while the
+blind human study uses $22$ stock photos and $5$ Pexels references under standard licences.
+
+\section{Qualitative Error Analysis (Dev Set)}
+\label{app:errors}
+Table~\ref{tab:errors} lists the worst $10\%$ of FiveK dev cases ($K=5$,
+\texttt{agent\_start\_steer}; \texttt{results/error\_cases.csv}, \texttt{docs/error-analysis.md}).
+Across all five cases, applying Expert~C's own retouch as the reference lowers $\Delta E_{00}$ to
+$2.77\text{--}6.37$, whereas the numeric critic scores Expert~C's target far worse than the agent
+($-1.72$ to $-0.84$ vs.\ $-0.48$ to $-0.12$). On \texttt{a4715} (loop hurt most, $\Delta E_{00}$
+$7.77 \to 9.11$), increasing saturation lowered the critic's style gap ($0.64 \to 0.47$) while
+pushing a blue sunset toward orange; on \texttt{a3570} (loop helped most, $9.82 \to 9.07$), gentle
+tonal refinement matched the target; on \texttt{a2324} (best dev case, $4.49 \to 4.49$), the
+starting step already matched well. Side-by-side comparison figures can be regenerated locally via
+\texttt{scripts/make\_error\_figs.py}.
 
 \begin{table}[t]
 \centering
 \caption{Worst $10\%$ FiveK dev cases ($K=5$, \texttt{agent\_start\_steer}) and finalized error classes.}
 \label{tab:errors}
+\small
 \begin{tabular}{lrrrcl}
 \toprule
 Image ID & Agent $\Delta E_{00}$ & No edit & Expert-as-ref & Critic (exp / ag) & Primary class \\
@@ -218,44 +350,10 @@ Image ID & Agent $\Delta E_{00}$ & No edit & Expert-as-ref & Critic (exp / ag) &
 % Uncomment in final PDF compilation after running scripts/make_error_figs.py locally:
 % \begin{figure}[t]
 % \centering
-% \includegraphics[width=\linewidth]{data/error_figs/all_8_cases.png}
-% \caption{Eight qualitative FiveK dev cases: five worst failures plus most helped (\texttt{a3570}),
-% most hurt (\texttt{a4715}), and best (\texttt{a2324}). Images from MIT-Adobe FiveK~\cite{bychkovsky2011fivek}.}
+% \includegraphics[width=\linewidth]{data/error_figs/selected_4_cases.png}
+% \caption{Four representative FiveK dev cases (compact single-page overview): two worst
+% reference-mismatch failures (\texttt{a4478}, \texttt{a1509}), most hurt by critic misjudgement
+% (\texttt{a4715}), and most helped (\texttt{a3570}). Images from MIT-Adobe
+% FiveK~\cite{bychkovsky2011fivek}.}
 % \label{fig:error_cases}
 % \end{figure}
-
-All five worst failures stem primarily from \textbf{reference mismatch}, compounded by
-\textbf{critic misjudgement} (true on $5/5$ worst cases and $48/50$ dev images overall). In every
-worst case, Expert~C applied a strong scene-specific decision—such as turning an indoor portrait
-low-key (\texttt{a4478}), removing a warm white-balance cast (\texttt{a0644}), or lifting deep
-street shadows (\texttt{a1509})—that cannot be inferred from $K=5$ reference retouches of unrelated
-scenes. Meanwhile, \texttt{a4715} illustrates pure critic misjudgement: increasing saturation
-lowered the critic's style gap ($0.64 \to 0.47$) while pushing a blue sunset toward orange and
-worsening true $\Delta E_{00}$ ($7.77 \to 9.11$).
-
-\subsection{Systemic Limitations}
-\begin{enumerate}
-    \item \textbf{Information ceiling in reference-only styling:} Across $100$ frozen FiveK test
-    images ($K=5$), the agentic loop ($\Delta E_{00} = 9.11$) does not improve over its own
-    non-agentic starting step ($9.07$), and at $K=1$ it measurably degrades quality ($10.66$ vs.\
-    $9.55$, $+1.11\,\Delta E_{00}$). Because references depict different scenes, their colour
-    statistics conflate scene content with editing style. An oracle picking among our existing
-    tools reaches $\Delta E_{00} = 7.05$ on dev, proving the bottleneck is the signal from
-    unpaired references rather than tool expressiveness.
-    \item \textbf{Critic misalignment:} The numeric critic ranks Expert~C's ground-truth retouch
-    above the agent on only $2/50$ dev images; its positive correlation with true quality comes
-    almost entirely from penalizing edit magnitude rather than from reference style statistics.
-    \item \textbf{Unreliable VLM verification for instruction edits:} On MagicBrush ($150$ test
-    turns), the agent cuts out-of-mask leakage sharply ($1.44$ vs.\ $9.81$ Lab) and improves L1
-    ($0.051$ vs.\ $0.088$), yet succeeds no more often than a single pass ($30\%$ vs.\ $26\%$,
-    $p = 0.29$). Worse, the same VLM judge marks $17\%$ of \emph{unedited} test photos ($23\%$ on
-    dev) as completed, confirming that a local $9$B VLM cannot serve as a reliable verifier.
-    \item \textbf{Compound-request routing and latency:} The VLM router drops the style path when
-    both references and an instruction are present ($52/52$), and the multi-round loop costs
-    $\sim 4\times$ the latency of a single pass ($12.5$\,s vs.\ $5.2$\,s on FiveK; $61.8$\,s vs.\
-    $14.4$\,s on Unsplash) without a statistically significant quality payoff.
-    \item \textbf{Full-resolution boundary blending:} While Bilateral Guided Upsampling resolves
-    the 3D LUT's inability to transfer spatially varying region edits, its coarse $(16\times 16)$
-    spatial grid still blends smoothly across hard region seams (peak seam error $\approx 21$ RGB
-    levels on synthetic step boundaries despite $<1$ mean error).
-\end{enumerate}
