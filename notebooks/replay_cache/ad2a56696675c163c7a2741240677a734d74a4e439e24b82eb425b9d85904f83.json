@@ -1,0 +1,14 @@
+{
+  "observed_difference": "The image is still too bright, oversaturated, and too contrasty compared to the softer, more natural look of the references.",
+  "action": {
+    "tool": "param_edit",
+    "exposure": -0.3,
+    "contrast": -0.2,
+    "temperature": 0.0,
+    "tint": 0.0,
+    "saturation": -0.2,
+    "shadows": 0.0,
+    "highlights": -0.2,
+    "alpha": 0.3
+  }
+}

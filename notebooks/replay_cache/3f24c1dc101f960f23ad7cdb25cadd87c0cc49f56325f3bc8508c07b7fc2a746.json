@@ -1,0 +1,14 @@
+{
+  "observed_difference": "The contrast is too high compared to the reference range.",
+  "action": {
+    "tool": "param_edit",
+    "exposure": 0,
+    "contrast": -0.2,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "shadows": 0,
+    "highlights": 0,
+    "alpha": 0.5
+  }
+}

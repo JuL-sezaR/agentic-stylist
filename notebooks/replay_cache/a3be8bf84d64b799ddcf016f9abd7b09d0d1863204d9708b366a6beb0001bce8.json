@@ -1,0 +1,14 @@
+{
+  "observed_difference": "The image is too contrasty, oversaturated, and too warm compared to the reference range.",
+  "action": {
+    "tool": "param_edit",
+    "exposure": 0,
+    "contrast": -0.3,
+    "temperature": -0.2,
+    "tint": 0,
+    "saturation": -0.4,
+    "shadows": 0,
+    "highlights": 0,
+    "alpha": 0.5
+  }
+}

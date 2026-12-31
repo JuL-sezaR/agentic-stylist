@@ -1,0 +1,14 @@
+{
+  "observed_difference": "The image is still too dark and undersaturated compared to the reference style.",
+  "action": {
+    "tool": "param_edit",
+    "exposure": 0.4,
+    "contrast": 0.0,
+    "temperature": 0.0,
+    "tint": 0.0,
+    "saturation": 0.3,
+    "shadows": 0.0,
+    "highlights": 0.0,
+    "alpha": 0.5
+  }
+}
