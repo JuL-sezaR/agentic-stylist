@@ -1,0 +1,10 @@
+{
+  "comparison": "IMAGE 2 has a slightly cooler and flatter tone compared to the warmer, more saturated references.",
+  "issues": [
+    "too_cool",
+    "too_flat"
+  ],
+  "suggested_fix": "Increase warmth and contrast to match the reference style.",
+  "style_match": 3,
+  "naturalness": 4
+}

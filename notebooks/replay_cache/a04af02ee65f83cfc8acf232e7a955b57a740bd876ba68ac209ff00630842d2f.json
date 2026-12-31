@@ -1,0 +1,11 @@
+{
+  "comparison": "IMAGE 2 is significantly darker and cooler than the references, with reduced contrast and muted colors.",
+  "issues": [
+    "too_dark",
+    "too_cool",
+    "undersaturated"
+  ],
+  "suggested_fix": "Increase exposure, warmth, and saturation to match the reference style.",
+  "style_match": 2,
+  "naturalness": 4
+}

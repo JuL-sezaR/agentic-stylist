@@ -1,0 +1,14 @@
+{
+  "observed_difference": "The image is still too dark, too cool, and too saturated compared to the reference style.",
+  "action": {
+    "tool": "param_edit",
+    "exposure": 0.5,
+    "contrast": -0.2,
+    "temperature": 0.4,
+    "tint": 0.0,
+    "saturation": -0.3,
+    "shadows": 0.3,
+    "highlights": 0.0,
+    "alpha": 0.4
+  }
+}

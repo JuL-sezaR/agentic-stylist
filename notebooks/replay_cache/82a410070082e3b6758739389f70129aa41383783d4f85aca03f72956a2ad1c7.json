@@ -1,0 +1,14 @@
+{
+  "observed_difference": "The image is still too warm, oversaturated, and has blown highlights compared to the reference style.",
+  "action": {
+    "tool": "param_edit",
+    "exposure": 0.0,
+    "contrast": 0.0,
+    "temperature": -0.3,
+    "tint": 0.0,
+    "saturation": -0.2,
+    "shadows": 0.0,
+    "highlights": -0.3,
+    "alpha": 0.4
+  }
+}

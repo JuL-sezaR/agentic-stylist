@@ -10,7 +10,8 @@ needs, `new_calls` the requests really made. `diagnostics/` holds the critic num
 
 `dev_table.csv` and `dev_paired.csv` (`scripts/report_dev.py`) compare all systems per half of the
 dev set. `critic/` holds the critic's numbers for every grid edit (`candidates.csv`) and what was
-read from them; `critic_vs_truth.png` is its figure.
+read from them; `critic_vs_truth.png` is its figure. `correlation.csv` is the week 3 score;
+`correlation_current.csv` and `score_view.csv` are the current score (`scripts/check_score.py`).
 
 `instruction/` comes from `scripts/check_instruction.py`, `fullres/` from
 `scripts/check_fullres.py --run agent_start_steer --limit 12`. `agent/` and `grid/` were made with the week 3 score

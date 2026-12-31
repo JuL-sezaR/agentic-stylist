@@ -1,0 +1,11 @@
+{
+  "comparison": "IMAGE 2 is significantly brighter and more saturated than the references, with higher contrast and a cooler, bluish tone in the sky.",
+  "issues": [
+    "too_bright",
+    "oversaturated",
+    "too_contrasty"
+  ],
+  "suggested_fix": "Reduce overall brightness and saturation to match the softer, more natural look of the references.",
+  "style_match": 2,
+  "naturalness": 3
+}

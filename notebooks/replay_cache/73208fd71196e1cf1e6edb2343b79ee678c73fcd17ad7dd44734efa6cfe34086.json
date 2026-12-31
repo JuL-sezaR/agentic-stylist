@@ -1,0 +1,11 @@
+{
+  "comparison": "IMAGE 2 has a warmer, more saturated sky with stronger contrast and slightly blown highlights compared to the cooler, flatter, and more natural tones of the reference images.",
+  "issues": [
+    "too_warm",
+    "oversaturated",
+    "blown_highlights"
+  ],
+  "suggested_fix": "Cool down the color temperature and reduce saturation to match the natural look of the references.",
+  "style_match": 2,
+  "naturalness": 3
+}

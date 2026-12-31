@@ -1,0 +1,4 @@
+score,spearman,images
+colour part only,-0.0837,50
+edit penalty only,0.5100,50
+both together,0.1502,50
