@@ -111,8 +111,19 @@ def routed(refs, instruction, mode):
 def test_the_inputs_decide_the_mode_where_they_can():
     assert routed([PHOTO], None, "both") == (1, "style", 0)
     assert routed([], "do it", "style") == (0, "instruction", 1)  # asked for the target only
-    assert routed([PHOTO], "do it", "instruction") == (0, "instruction", 1)
+    assert routed([PHOTO], "do it", "instruction") == (3, "both", 1)  # refs are never dropped
+    assert routed([PHOTO], "do it", "style") == (1, "style", 1)  # style-only request stays style
     assert routed([PHOTO], "do it", "both") == (3, "both", 1)  # style first, then the edit
+
+    _, trace = run_request(
+        PHOTO,
+        refs=[PHOTO],
+        instruction="make the cup blue",
+        route=lambda img, text, has_refs: {"mode": "instruction", "target": "the cup"},
+        style=lambda img, refs: (img, {}),
+        instruct=lambda img, text, target: (img, {}),
+    )
+    assert trace["mode"] == "both" and trace["routed"] == "instruction"
 
 
 def test_the_judge_is_shown_the_masked_part_enlarged():

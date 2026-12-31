@@ -163,6 +163,83 @@ def test_ollama_host_env_normalization(monkeypatch):
     monkeypatch.setenv("OLLAMA_HOST", "http://example.local:11434/")
     assert vlm._chat_url() == "http://example.local:11434/api/chat"
 
+    monkeypatch.setenv("OLLAMA_HOST", "http://127.0.0.1:11434/api/chat")
+    assert vlm._chat_url() == "http://127.0.0.1:11434/api/chat"
+
+    monkeypatch.setenv("OLLAMA_HOST", "0.0.0.0")
+    assert vlm._chat_url() == "http://0.0.0.0:11434/api/chat"
+
+
+def test_chat_http_error_surfaces_ollama_error_body(monkeypatch):
+    def fail_http(req, timeout=600):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            404,
+            "Not Found",
+            hdrs=None,
+            fp=io.BytesIO(b'{"error":"model \'missing\' not found"}'),
+        )
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fail_http)
+
+    with pytest.raises(RuntimeError, match="Ollama HTTP 404.*model 'missing' not found") as caught:
+        vlm._chat({"model": "missing"})
+
+    assert "ollama serve" not in str(caught.value)
+    assert not isinstance(caught.value, vlm.NoAnswer)
+
+
+def test_chat_handles_null_token_counts_timeout_and_invalid_json(monkeypatch):
+    class FakeResponse(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    monkeypatch.setattr(
+        vlm.urllib.request,
+        "urlopen",
+        lambda req, timeout=600: FakeResponse(
+            json.dumps(
+                {
+                    "prompt_eval_count": None,
+                    "eval_count": None,
+                    "message": {"content": '{"warm": true}'},
+                }
+            ).encode()
+        ),
+    )
+    assert vlm._chat({"model": "test"}) == '{"warm": true}'
+
+    def fail_timeout(req, timeout=600):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fail_timeout)
+    with pytest.raises(RuntimeError, match="Ollama request failed"):
+        vlm._chat({"model": "test"})
+
+    monkeypatch.setattr(
+        vlm.urllib.request,
+        "urlopen",
+        lambda req, timeout=600: FakeResponse(b"not-json"),
+    )
+    with pytest.raises(RuntimeError, match="invalid JSON"):
+        vlm._chat({"model": "test"})
+
+
+def test_real_calls_not_incremented_on_unreachable_server(tmp_path, monkeypatch):
+    def fail_chat(body):
+        raise RuntimeError("Could not reach Ollama")
+
+    monkeypatch.setattr(vlm, "_chat", fail_chat)
+    before = vlm.real_calls
+
+    with pytest.raises(RuntimeError, match="Could not reach Ollama"):
+        vlm.ask([], "warm?", Answer, cache_dir=tmp_path)
+
+    assert vlm.real_calls == before
+
 
 def test_max_image_side_downscales_large_images(tmp_path):
     img_path = tmp_path / "large.png"

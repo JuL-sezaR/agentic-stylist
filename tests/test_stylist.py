@@ -50,3 +50,39 @@ def test_read_photo_handles_embedded_icc_profile(tmp_path):
 
     assert arr.shape == (10, 10, 3) and arr.dtype == np.uint8
     assert np.allclose(arr[0, 0], [120, 80, 40], atol=2)
+
+
+def test_save_run_removes_stale_refs_and_zero_pads_names(tmp_path):
+    stylist = _load_stylist()
+    img = np.zeros((8, 8, 3), dtype=np.uint8)
+    folder = tmp_path / "run1"
+
+    stylist.save_run(folder, img, [img, img, img], img, {"mode": "style"})
+    assert sorted(p.name for p in folder.glob("ref*.png")) == ["ref01.png", "ref02.png", "ref03.png"]
+
+    stylist.save_run(folder, img, [img], img, {"mode": "style"})
+    assert sorted(p.name for p in folder.glob("ref*.png")) == ["ref01.png"]
+
+
+def test_main_does_not_print_edit_defects_when_returned_round_is_zero(tmp_path, monkeypatch, capsys):
+    stylist = _load_stylist()
+    photo_path = tmp_path / "p.png"
+    img = np.zeros((8, 8, 3), dtype=np.uint8)
+    Image.fromarray(img).save(photo_path)
+
+    trace = {
+        "mode": "instruction",
+        "edit": {
+            "stop_reason": "round_budget",
+            "returned_round": 0,
+            "note": "no attempt carried the instruction out: returned the photo unchanged",
+            "rounds": [{"round": 1, "judge": {"valid": True, "defects": ["smear"]}}],
+        },
+    }
+    monkeypatch.setattr(stylist, "ROOT", tmp_path)
+    monkeypatch.setattr(stylist, "run_request", lambda *a, **kw: (img, trace))
+    monkeypatch.setattr("sys.argv", ["stylist.py", "--photo", str(photo_path), "--instruction", "x"])
+
+    stylist.main()
+    out = capsys.readouterr().out
+    assert "edit defects:" not in out

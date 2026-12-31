@@ -45,8 +45,10 @@ def read_photo(path: Path) -> np.ndarray:
 
 def save_run(folder: Path, photo: np.ndarray, refs: list, result: np.ndarray, trace: dict) -> None:
     folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("ref*.png"):
+        old.unlink()
     pictures = {"input": photo, "result": result}
-    pictures |= {f"ref{number}": ref for number, ref in enumerate(refs, 1)}
+    pictures |= {f"ref{number:02}": ref for number, ref in enumerate(refs, 1)}
     for name, picture in pictures.items():
         Image.fromarray(picture).save(folder / f"{name}.png")
     (folder / "trace.json").write_text(json.dumps(trace, indent=1), "utf-8")
@@ -70,16 +72,12 @@ def main() -> None:
             print(f"{part}: {trace[part]['stop_reason']}; {trace[part]['note']}")
             if part == "edit":
                 returned = trace[part].get("returned_round", 0)
-                rounds = trace[part].get("rounds", [])
-                chosen = next((r for r in rounds if r.get("round") == returned), None)
-                if chosen is None and rounds:
-                    chosen = next(
-                        (r for r in reversed(rounds) if (r.get("judge") or {}).get("valid")),
-                        None,
-                    )
-                defects = ((chosen or {}).get("judge") or {}).get("defects") or []
-                if defects:
-                    print(f"edit defects: {', '.join(defects)}")
+                if returned:
+                    rounds = trace[part].get("rounds", [])
+                    chosen = next((r for r in rounds if r.get("round") == returned), None)
+                    defects = ((chosen or {}).get("judge") or {}).get("defects") or []
+                    if defects:
+                        print(f"edit defects: {', '.join(defects)}")
 
 
 if __name__ == "__main__":

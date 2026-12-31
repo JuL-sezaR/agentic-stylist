@@ -33,6 +33,8 @@ def judge(
     cache_dir: Path = vlm.CACHE_DIR,
 ) -> dict:
     """{"valid": True, style_match, naturalness, issues, suggested_fix}, or why it is not valid."""
+    if not refs:
+        raise ValueError("refs must not be empty")
     pictures = [original, result, *refs[:REFS_SHOWN]]
     paths = [small_copy(picture, cache_dir / "images") for picture in pictures]
     prompt = PROMPT.read_text("utf-8").format(last=len(pictures))

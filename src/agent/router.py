@@ -60,23 +60,28 @@ def run_request(
     style: Callable = run_style,
     instruct: Callable = run_edit,
 ) -> tuple[np.ndarray, dict]:
-    """(result, trace). The model is asked for the mode only when references and an instruction
-    are both given; with an instruction alone it only names the target."""
+    """(result, trace). With an instruction alone, the model only names the target and the mode is
+    "instruction". When both references and an instruction are given, "instruction" is promoted to
+    "both" so supplied references are never silently dropped, while "style" remains "style"."""
     check_image(image)
     instruction = (instruction or "").strip()
     if not refs and not instruction:
         raise ValueError("give reference photos, an instruction, or both")
-    mode, target, route_calls = "style", "", 0
+    mode, target, route_calls, raw_mode = "style", "", 0, None
     if instruction:
         route_calls = 1
         try:
             answer = route(image, instruction, bool(refs))
         except (ValidationError, vlm.NoAnswer) as error:
             raise RuntimeError(f"routing VLM reply was invalid: {error}") from error
-        mode, target = answer["mode"] if refs else "instruction", answer["target"].strip()
+        raw_mode = answer["mode"]
+        mode = ("both" if raw_mode == "instruction" else raw_mode) if refs else "instruction"
+        target = answer["target"].strip()
         if mode != "style" and not target:
             raise ValueError(f"could not tell what {instruction!r} should change")
     trace = {"mode": mode, "instruction": instruction, "target": target}
+    if raw_mode is not None:
+        trace["routed"] = raw_mode
     result = image
     if mode in ("style", "both"):
         result, trace["style"] = style(result, refs)

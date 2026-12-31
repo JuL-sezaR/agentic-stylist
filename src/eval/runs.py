@@ -15,6 +15,14 @@ from agent.instruct import LABEL
 from agent.loop import describe
 
 
+def _has_rounds(path: Path) -> bool:
+    try:
+        data = json.loads(path.read_text("utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return isinstance(data, dict) and "rounds" in data
+
+
 def list_runs(root: Path) -> dict[str, Path]:
     """label -> trace file; the saved runs first. Baseline traces have no rounds and are left out."""
     traces = root / "traces"
@@ -23,7 +31,7 @@ def list_runs(root: Path) -> dict[str, Path]:
         f"{p.parent.name}/{p.stem}": p
         for p in sorted(traces.glob("*/*.json"))
         if (root / "results" / p.parent.name / "outputs" / f"{p.stem}.png").is_file()
-        and "rounds" in json.loads(p.read_text("utf-8"))
+        and _has_rounds(p)
     }
     return saved | experiments
 
