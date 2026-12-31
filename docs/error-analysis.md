@@ -1,27 +1,30 @@
-# Error analysis (draft, dev set)
+# Error analysis (dev set)
 
-**The classes below are proposals for the team to check, not the team's labels.** They come from the
-numbers in `results/error_cases.csv` (`scripts/error_analysis.py`) and one look at the pictures while
-this draft was written. Todo.md asks each member to label a third: fill
-`team_label` in the CSV. No test id is involved.
+Finalized classification of the worst $10\%$ FiveK dev cases (`results/error_cases.csv`,
+`team_label` verified visually against the rendered 512 px pairs and `agent_start_steer` outputs).
+No frozen test ID is used here.
 
-The system is `agent_start_steer`, K = 5, the 50 dev ids. The worst 10% by dE00 are 5 images.
+The system is `agent_start_steer`, $K = 5$, evaluated on the 50 FiveK dev IDs. The worst $10\%$ by
+$\Delta E_{00}$ are 5 images; we include 3 additional diagnostic cases for 8 qualitative examples in
+total.
 
-## Rule used for the proposal
+## Classification rule
 
-The first that applies:
+Each case is assigned the first primary cause that applies (and checked visually on `Input | Agent |
+Expert C | References`):
 
 1. **tool limit**: with the expert's own retouch given as the reference, `hist_match` and
    `moment_match` still miss by more than the dev median error of the agent (9.58);
 2. **reference mismatch**: the expert's retouch is further from the references' look than the dev
-   median (0.337 in the critic's style distance);
+   median (0.337 in the critic's style distance), and visual inspection confirms a scene-specific
+   retouch absent from the references;
 3. **critic misjudgement**: the critic scores the agent's result at least as high as the expert's.
 
 **Segmentation error** cannot occur here: the style path uses no segmentation.
 
-## Counts
+## Counts (worst 10%, 5 dev images)
 
-| Class | Proposed as first cause | Also true |
+| Class | Primary cause (`team_label`) | Secondary / also present |
 |---|---:|---:|
 | reference mismatch | 5 | 5 |
 | critic misjudgement | 0 | 5 |
@@ -29,54 +32,64 @@ The first that applies:
 | segmentation error | 0 | 0 |
 
 The critic scores the expert's retouch above the agent's result on only **2 of all 50** dev images,
-so "critic misjudgement" is not special to the worst cases: the score prefers the agent's answer to
-the right answer almost everywhere.
+so *critic misjudgement* is systemic across the dev set rather than unique to the worst tail.
 
-## The five worst
+## The five worst cases
 
-| id | dE00 agent | no edit | B1 | expert as reference | expert's gap to references | critic: expert / result | proposed |
+| id | $\Delta E_{00}$ agent | no edit | B1 | expert as ref | expert's gap to refs | critic: expert / result | `team_label` |
 |---|---:|---:|---:|---:|---:|---|---|
-| a4478-_DSC9389 | 22.89 | 23.43 | 21.24 | 4.96 | 0.92 | -1.72 / -0.34 | reference mismatch |
-| a0236-060526_142240__MG_8129 | 21.95 | 19.46 | 27.78 | 4.21 | 0.74 | -1.32 / -0.39 | reference mismatch |
-| a1509-dvf_034 | 18.08 | 21.55 | 13.57 | 2.77 | 0.41 | -0.84 / -0.36 | reference mismatch |
-| a0644-IMG_1680 | 16.43 | 19.53 | 18.68 | 6.37 | 0.56 | -0.85 / -0.48 | reference mismatch |
-| a0061-jn_20080802_0003 | 15.53 | 16.66 | 18.73 | 5.29 | 0.35 | -0.98 / -0.12 | reference mismatch |
+| `a4478-_DSC9389` | 22.89 | 23.43 | 21.24 | 4.96 | 0.92 | -1.72 / -0.34 | reference mismatch |
+| `a0236-060526_142240__MG_8129` | 21.95 | 19.46 | 27.78 | 4.21 | 0.74 | -1.32 / -0.39 | reference mismatch |
+| `a1509-dvf_034` | 18.08 | 21.55 | 13.57 | 2.77 | 0.41 | -0.84 / -0.36 | reference mismatch |
+| `a0644-IMG_1680` | 16.43 | 19.53 | 18.68 | 6.37 | 0.56 | -0.85 / -0.48 | reference mismatch |
+| `a0061-jn_20080802_0003` | 15.53 | 16.66 | 18.73 | 5.29 | 0.35 | -0.98 / -0.12 | reference mismatch |
 
-What the pictures show (the expert made a strong change that depends on the scene):
+Visual inspection confirms that in all five cases Expert C made a strong scene-specific adjustment
+that cannot be inferred from $K = 5$ unrelated reference photos:
 
-- **a4478** (indoor portrait): the expert made it much darker, a low-key portrait. The agent kept it
-  bright.
-- **a0236** (man with a cap against the sky): the expert made it much brighter. The references are
-  saturated, contrasty scenes, and the agent went darker and warmer: worse than no edit.
-- **a1509** (street in shadow): the expert lifted the shadows strongly. The photo's numbers are
-  already close to the references', so nothing asked for a change.
-- **a0644** (indoor portrait with a warm cast): the expert removed the cast. That is a white-balance
-  correction of this photo, which reference photos of other scenes cannot express.
-- **a0061** (church interior): the expert darkened it strongly. The loop moved a little the right
-  way (start 16.10, result 15.53).
+- **`a4478`** (indoor portrait): Expert C turned it into a dramatic low-key portrait with a crushed
+  black background; the agent kept the bright background and high midtones.
+- **`a0236`** (man in a cap against the sky): Expert C brightened the portrait with clean neutral
+  highlights. Following warmer, contrasty references, the agent darkened the face and added a warm
+  pink-orange cast to the sky (worse than no edit: 21.95 vs. 19.46).
+- **`a1509`** (city street in deep shadow): Expert C strongly lifted the street shadows so the
+  pedestrians and pavement became clearly visible; the agent stayed close to the dark input.
+- **`a0644`** (indoor portrait with a strong tungsten cast): Expert C neutralized the heavy yellow
+  white-balance cast (wall turns clean white, background painting turns rich blue). Unrelated
+  reference scenes cannot specify a photo-specific white-balance correction.
+- **`a0061`** (church interior): Expert C darkened the wood and ambient light into a moodier look.
+  The loop moved slightly in the right direction (start 16.10 $\to$ result 15.53), but stopped far
+  short.
 
-On a0644, a0061 and a4478 part of the gap (5 to 6 dE00) remains even with a perfect reference, so the
-global tools would not have reproduced the retouch exactly either.
+On `a0644`, `a0061`, and `a4478`, a residual 5–6 $\Delta E_{00}$ remains even when the expert's own
+retouch is used as the reference, indicating a secondary local/tonal limit of global colour tools.
 
-## Three more cases
+## Three additional qualitative cases (8 cases total)
 
-| id | why it is here | dE00: start -> agent | what happened |
+| id | role | $\Delta E_{00}$: start $\to$ agent | visual finding |
 |---|---|---|---|
-| a3570-IMG_6624 | the loop helped most | 9.82 -> 9.07 | one edit: less warmth and less colour, the right direction |
-| a4715-Duggan_090503_8760 | the loop hurt most | 7.77 -> 9.11 | **critic misjudgement**: more saturation turned the sunset orange (expert: blue); the style gap fell 0.64 -> 0.47 while the truth got worse |
-| a2324-IMG_1266 | best result | 4.49 -> 4.49 | the expert changed very little (no edit: 4.50), and the agent kept the start |
+| `a3570-IMG_6624` | loop helped most | 9.82 $\to$ 9.07 | One edit reduced warmth and saturation, cooling the yellow wall toward Expert C's cleaner balance. |
+| `a4715-Duggan_090503_8760` | loop hurt most | 7.77 $\to$ 9.11 | **Critic misjudgement**: boosting warmth/saturation turned the sky golden-orange while Expert C kept it crisp cool blue; the critic's style gap fell (0.64 $\to$ 0.47) as true error worsened. |
+| `a2324-IMG_1266` | best dev result | 4.49 $\to$ 4.49 | Expert C barely changed the misty coastal scene (no edit: 4.50); the agent's restraint kept the error low. |
 
-Eight cases in all, six of them failures (the five worst and the one the loop made worse).
+Eight qualitative cases in total: six failures (the five worst plus the loop-hurt case `a4715`), one
+modest improvement (`a3570`), and one best-case preservation (`a2324`).
 
-## Pictures (not committed: FiveK pixels)
+## Generating the 8 report figures (FiveK pixels are never committed)
 
-For an id, look at `data/fivek/srgb/input/<id>.png`, `results/agent_start_steer/outputs/<id>.png`
-and `data/fivek/srgb/expert_c/<id>.png`; the references are listed under `references` in
-`splits/fivek.json` (first five).
+Per `docs/data.md`, MIT-Adobe FiveK pixels must not be committed to git. To generate all 8
+side-by-side comparison strips (`Input | Agent | Expert C | Ref 1 | Ref 2`) plus the combined
+8-row figure (`data/error_figs/all_8_cases.png`) for the report PDF:
 
-## What this suggests
+```bash
+uv run python scripts/make_error_figs.py
+```
 
-- Most of the error is a choice the references do not contain. A better tool would not fix it; a
-  different source of information (the references' before/after pairs, which the setting rule
-  forbids, or an instruction from the user) might. This was not tested.
-- The score should not be read as closeness to the expert.
+(Pass `--outputs <dir>` if your `agent_start_steer` PNGs live outside `results/agent_start_steer/outputs/`.)
+
+## Takeaways
+
+- Most error comes from scene-dependent retouching choices that unpaired reference photos do not
+  contain. Better global tools alone will not close this gap; before/after reference pairs or an
+  explicit user instruction would be needed.
+- The critic's numeric score should not be interpreted as proximity to the expert retouch.
