@@ -229,7 +229,7 @@ Full agent           & 9.11 & $-0.47$ $[-0.95, +0.00]$ & \best{20.93} & \best{0.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{../figs/report_results.pdf}
+\includegraphics[width=\linewidth]{figures/report_results.pdf}
 \caption{(a) FiveK test error for different numbers of references (95\% intervals). (b) What the loop
 changes after the first step, per test photo; above zero is worse. (c) Mean critic score and true error
 of three known results on 50 development photos. The critic ranks the expert's own retouch last.}
@@ -292,7 +292,7 @@ ratings are noisy. Figure~\ref{fig:cup} shows the trade-off.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{../figs/instruction_example.png}
+\includegraphics[width=\linewidth]{figures/instruction_example.png}
 \caption{``Make the cup blue'' on a scikit-image sample photo. The single pass does the job but repaints
 the scene: the handle and the spoon are gone. Our loop judged its three attempts as failures and returned the
 photo unchanged, which is safe but not what was asked.}
@@ -352,7 +352,7 @@ large effects only: it does not show that the parts are equal.
 
 \begin{figure}[t]
 \centering
-\localfigure{../../data/report_figs/loop_hurts.png}{scripts/make\_report\_figs.py}
+\localfigure{figures/loop_hurts.png}{scripts/make\_report\_figs.py}
 \caption{The development photo that the loop hurts most. Its edits lower the critic's style gap ($0.64$
 to $0.47$) while the true error rises ($7.77$ to $9.11$): the loop warms a sunset that the expert
 kept blue. The references (three of five shown) say nothing about this scene. Photos: MIT-Adobe FiveK
@@ -445,7 +445,7 @@ its README lists the command for every experiment. The notebook replays saved mo
 without a model server. Appendix~\ref{app:data} describes how FiveK was rendered. An earlier attempt
 at the FiveK test run was interrupted; all reported test numbers come from the complete restart.
 
-\bibliography{../references}
+\bibliography{references}
 \bibliographystyle{iclr2027_conference}
 
 \appendix
@@ -569,7 +569,7 @@ Photo & Full agent & No edit & Expert as reference & Agent's result & Expert's r
 \begin{figure}[h]
 \centering
 \begin{minipage}{0.86\linewidth}
-\localfigure{../../data/error_figs/selected_4_cases.png}{scripts/make\_error\_figs.py}
+\localfigure{figures/selected_4_cases.png}{scripts/make\_error\_figs.py}
 \end{minipage}
 \caption{Four development photos: two of the worst (\texttt{a4478}, \texttt{a1509}), the one the loop hurt
 most (\texttt{a4715}) and the one it helped most (\texttt{a3570}). Photos: MIT-Adobe FiveK
