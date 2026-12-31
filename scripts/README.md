@@ -23,3 +23,5 @@ Commands you run by hand. Reusable logic belongs in `src/`.
   (done)
 - `run_exp3.py`, `judge_exp3.py`, `survey_exp3.py`: experiment 3, the independent judge and the human
   study (done)
+- `make_report_figs.py`: the figures of `docs/report/`; `make_error_figs.py`: photos of the error cases, for its
+  appendix (both keep dataset photos in `data/`, out of git)

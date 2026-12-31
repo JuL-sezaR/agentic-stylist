@@ -1,0 +1,580 @@
+% Final project report, AID401. Build (in this folder): latexmk -lualatex main.tex
+% The style files are the unmodified ICLR 2027 ones.
+\documentclass{article}
+\usepackage[T1]{fontenc} % keeps Times under lualatex and prints Turkish letters
+\usepackage[utf8]{inputenc}
+\usepackage{iclr2027_conference,times}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\dE}{\Delta E_{00}}
+\newcommand{\up}{$\uparrow$}
+\newcommand{\down}{$\downarrow$}
+\newcommand{\best}[1]{\textbf{#1}}
+% FiveK pixels are never committed, so these figures exist only where the data is (docs/data.md).
+\newcommand{\localfigure}[2]{\IfFileExists{#1}{\includegraphics[width=\linewidth]{#1}}{%
+  \fbox{\parbox{0.96\linewidth}{\centering\vspace{3ex}Figure not built on this computer: run
+  \texttt{#2} with the FiveK images present.\vspace{3ex}}}}}
+
+\title{Measure First, Then Ask the Model: \\ Does a Critic Loop Help Photo Styling?}
+\author{Sezer Aptourachman \quad M.~Do\u{g}ukan Din\c{c}o\u{g}uz \quad Ali Sarp \\
+\normalfont AID401 Final Project}
+
+\iclrfinalcopy % shows the authors
+\begin{document}
+\suppressfloats[t] % no figure above the title
+\maketitle
+\lhead{AID401 final project report} % the style's own line would claim a publication
+
+\begin{abstract}
+Giving a photo the look of a few reference photos takes skill, and a single call to a
+vision--language model (VLM) picks the settings without ever seeing the result. We build an agent
+that does see it: a local 9B VLM plans one edit at a time, tools apply it, and a numeric critic with
+a VLM judge decides whether to keep it. We then test whether this loop is worth having. On 100
+held-out photos from MIT-Adobe FiveK, the agent beats a single VLM call by a wide margin
+($-5.40\,\dE$, $p<10^{-13}$). The gain does not come from the loop: one weak, measured colour match,
+which is the agent's first step and needs no model, scores the same ($9.07$ against $9.11$), and with
+one reference photo the loop makes results worse ($+1.11$). The likely cause is the critic, which
+prefers a plain histogram match to the expert's own retouch on 40 of 50 development photos. For
+instruction edits, the loop protects the rest of the picture (change outside the target falls from
+$9.81$ to $1.44$), but its success rate is not reliably higher, and 12 human raters lean towards the
+single pass. The lesson is that a loop can only be as good as the signal it climbs.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+A photographer who likes the look of a few pictures often wants a new photo to match them. Doing this
+by hand means adjusting exposure, contrast, white balance and saturation together. A VLM can propose
+such settings in one call, but that call is blind: the model never sees what its settings did.
+
+The natural remedy is an agent that looks, edits, checks and tries again. Agents of this kind now
+exist for photo retouching \citep{lin2025jarvisart,lin2026jarvisevo}, and iterating on one's own
+output is a common recipe for language models \citep{madaan2023selfrefine}. What such a loop adds is
+less clear, because a loop comes with other parts (measurements, tools, a starting point) that could
+explain a gain on their own.
+
+We build the agent and take it apart. Everything runs on one laptop GPU with open models, and every
+decision is logged, so we can compare the full agent with its own first step on the same photos. Our
+contributions are:
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{0pt}
+\item \textbf{A working agent} for reference styling, instruction edits and both together, with an
+explicit critic, hard content limits and a stopping rule (Section~\ref{sec:system}).
+\item \textbf{A controlled test of the loop} on held-out data: it beats a single VLM call, but adds
+nothing measurable to its own first step (Section~\ref{sec:results}).
+\item \textbf{An explanation:} the critic's score does not point at the expert's retouch, so a loop
+that climbs it cannot be expected to get closer (Section~\ref{sec:why}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize, >={Stealth[length=4pt]}, node distance=3.3mm,
+  box/.style={draw=black!55, rounded corners=2pt, align=center, minimum height=9.5mm, inner sep=3pt},
+  model/.style={box, fill=blue!9}, number/.style={box, fill=orange!14}, plain/.style={box, fill=black!4}]
+  \node[plain] (in) {photo,\\$K$ references};
+  \node[number, right=of in] (first) {\textbf{first step}\\weak match};
+  \node[model, right=5.5mm of first] (plan) {\textbf{plan}\\VLM};
+  \node[number, right=of plan] (act) {\textbf{act}\\colour tools};
+  \node[number, right=of act] (check) {\textbf{check}\\numeric critic};
+  \node[model, right=of check] (judge) {\textbf{judge}\\VLM veto};
+  \node[plain, right=5.5mm of judge] (out) {best photo,\\full size};
+  \foreach \a/\b in {in/first, first/plan, plan/act, act/check, check/judge, judge/out}
+    \draw[->] (\a) -- (\b);
+  \coordinate (low) at ($(plan.south)+(0,-6mm)$);
+  \draw[->] (judge.south) -- ++(0,-6mm) -| (plan.south);
+  \node[below=1.2mm of $(act.south)!0.5!(check.south)$, inner sep=0pt]
+    {keep the best, up to 4 rounds};
+  \node[draw=black!40, dashed, rounded corners=3pt, inner xsep=3pt, inner ysep=3pt,
+    fit=(plan)(act)(check)(judge)(low)] {};
+\end{tikzpicture}
+\caption{The styling loop. Orange parts compute numbers, blue parts call the VLM. We compare the
+whole system with its \emph{first step} alone, which needs no model.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Example-based colour transfer} moves the colour statistics of one image onto another, by
+matching means and deviations \citep{reinhard2001color} or whole distributions
+\citep{pitie2005transfer}. These methods are fast and need no training, but they copy the content of
+the reference along with its look: a photo of a forest pulls everything towards green. We use them as
+tools and as baselines, and find that strength matters: copying the references fully does harm, a weak
+match does not.
+
+\textbf{Retouching agents} let a multimodal model operate editing software. JarvisArt
+\citep{lin2025jarvisart} and JarvisEvo \citep{lin2026jarvisevo} train a model to drive Lightroom, and
+JarvisEvo also trains it to evaluate its own edits. We train nothing. We ask what an off-the-shelf
+model gains from a loop with an explicit, inspectable critic.
+
+\textbf{Self-correction} is disputed for language models. Agents that act and observe
+\citep{yao2023react} and models that refine their own output \citep{madaan2023selfrefine} report
+gains, while \citet{huang2024selfcorrect} find that models do not reliably correct their reasoning
+without outside feedback. Models used as judges also have biases, such as preferring an answer for
+its position \citep{zheng2023judge}. Our results extend this caution to image editing: outside
+feedback exists here, but it is not aligned with the goal.
+
+\section{Problem Definition}
+\label{sec:problem}
+
+The input is a photo $x$ and one or both of: a set $\mathcal{R}$ of $K$ reference photos retouched by
+the same person, and an instruction such as ``make the cup red''. The output is an edited photo $y$.
+\emph{Styling} should give $y$ the look of $\mathcal{R}$ while keeping the content of $x$. An
+\emph{instruction edit} should change the named object and nothing else. The references show
+\emph{other scenes}, so no pixel of the wanted result is ever given. On FiveK we know the expert's own
+retouch $y^\ast$ of $x$. No system sees it; it is used only for scoring, mainly by the colour error
+$\dE(y,y^\ast)$ \citep{sharma2005ciede2000}.
+
+\section{System Design}
+\label{sec:system}
+
+\textbf{Overview.} Figure~\ref{fig:pipeline} shows the styling loop. It works on a 512-pixel copy, and
+the final edit is transferred to the full-resolution photo (Appendix~\ref{app:fullres}). A router
+sends each request to the styling loop, the instruction loop, or both in that order.
+
+\textbf{Choice of model.} We compared three local VLMs before building the agent. \texttt{qwen3.5:9b}
+\citep{qwen2026qwen35} returned valid tool calls on all 10 test prompts at 3.8\,s per call. The
+alternatives, \texttt{qwen3-vl:8b} and a 2-bit build of Inkling~2~Mini, failed one prompt each and took
+18.3 and 27.9\,s (Appendix~\ref{app:model}). This test measures validity, speed and memory, not taste.
+The same model plans and judges, runs through Ollama at temperature 0, and uses 5.4\,GB of GPU memory.
+
+\textbf{First step.} The loop starts from a colour match, not from the raw photo. It moves the mean and
+standard deviation of each CIELAB channel towards those of the references \citep{reinhard2001color}, at
+strength $\alpha=0.25$, which we chose on development photos. The step is kept only if it passes the
+content limits below.
+
+\textbf{Plan.} The VLM sees the current best photo, up to three references, a table of six measured
+statistics with the range that the references cover, the last critique, and all earlier attempts. It
+returns one tool call as validated JSON. The tools are histogram, moment and optimal-transport matching
+and a parameter edit (exposure, contrast, temperature, tint, saturation, shadows, highlights). Early
+versions moved sliders against the measured numbers, so the numbers now fix the \emph{direction} of
+each slider and the model chooses which slider and how far.
+
+\textbf{Check.} The numeric critic first applies hard limits against the input: LPIPS
+\citep{zhang2018lpips} at most $0.234$, edge SSIM \citep{wang2004ssim} at least $0.773$, lightness rank
+correlation at least $0.98$, and at most $24.8\%$ newly clipped pixels. Photos that pass are ranked by
+\begin{equation}
+S(y) = -\,d(y,\mathcal{R}) \;-\; 0.5\,m(y,x_0) \;-\; 0.002\,e(y,x_0).
+\label{eq:score}
+\end{equation}
+Here $d$ is the \emph{style gap}: a weighted mean over the six statistics (dark, median and bright
+lightness, contrast, chroma, warmth) of how far $y$ lies outside the references' own spread. The other
+terms make edits pay for themselves: $m$ is how far the statistics moved from the first step $x_0$, and
+$e$ is the mean CIELAB change per pixel. The VLM judge then looks at the result. It can veto a damaged
+photo or block an early stop, but it cannot overrule a failed limit.
+
+\textbf{Stop.} The loop ends when the style gap is at most $0.05$ and the judge agrees, after two rounds
+without a gain of $0.02$, when the model proposes no change, or after 4 rounds or 8 model calls. It
+returns the best photo seen, so by its own score it can never end below its start.
+
+\textbf{Instruction edits.} CLIPSeg \citep{luddecke2022clipseg} finds the named object, InstructPix2Pix
+\citep{brooks2023instructpix2pix} tuned on MagicBrush \citep{zhang2023magicbrush} edits the photo, and
+only pixels inside the mask are kept. The judge must list visible defects before it scores. The loop
+makes up to three attempts, changing the seed and the mask, and returns the photo unchanged if none is
+good enough. Its output is always labelled ``best attempt, please check''.
+
+\section{Baselines and Evaluation Setup}
+\label{sec:setup}
+
+\textbf{Data.} All splits are fixed files with no overlap, and all settings were chosen on development
+photos. \emph{FiveK} \citep{bychkovsky2011fivek}: 50 development and 100 test photos with the retouch of
+expert~C; references come from a separate pool of 150. \emph{MagicBrush} \citep{zhang2023magicbrush}: 150
+test edits. \emph{Combined requests} (look plus instruction, no ground truth): 30 Unsplash Lite photos
+\citep{unsplashlite}, and 20 pairs of stock photos for the human study.
+
+\textbf{Baselines.} \emph{No edit} (B0) returns the input. \emph{Histogram match} (B1) copies the
+references' colour distribution at full strength. \emph{One VLM call} (B2) is the single-pass baseline:
+the same model gets the same kind of measurements and references, picks one to three tool calls, and they
+are applied once, unchecked. \emph{First step only} is our agent without its loop, and is the
+comparison that isolates the loop. For instruction edits the single pass is one run of the same editor
+without a mask.
+
+\textbf{Metrics.} For FiveK we report $\dE$, PSNR, SSIM and LPIPS against the expert. For MagicBrush we
+report L1, CLIP \citep{radford2021clip} and DINO \citep{caron2021dino} similarity to the target image,
+CIELAB change outside the object (\emph{leakage}), and success as rated by the VLM judge. We give 95\%
+bootstrap intervals over photos (10\,000 resamples) and paired Wilcoxon tests, not corrected for
+multiple comparisons.
+
+\section{Results}
+\label{sec:results}
+
+\begin{table}[t]
+\centering
+\caption{FiveK test, 100 photos, $K=5$. ``Change'' is the paired difference in $\dE$ from no edit, with
+its 95\% interval. Time and calls per photo were measured on
+five photos with an empty cache, except the first step's time (test run).}
+\label{tab:fivek}
+\vspace{4pt}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+System & $\dE$ \down & Change from no edit & PSNR \up & SSIM \up & LPIPS \down & Time (s) & Calls \\
+\midrule
+No edit (B0)         & 9.58  & ---                      & 20.29 & 0.820 & 0.121 & 0.0 & 0 \\
+Histogram match (B1) & 15.82 & $+6.24$ $[+4.93, +7.62]$ & 16.12 & 0.674 & 0.285 & 0.1 & 0 \\
+One VLM call (B2)    & 14.51 & $+4.93$ $[+3.68, +6.19]$ & 17.19 & 0.738 & 0.227 & 5.2 & 1.0 \\
+\midrule
+First step only      & \best{9.07} & $-0.51$ $[-0.86, -0.17]$ & 20.84 & 0.826 & \best{0.117} & 0.1 & 0 \\
+Full agent           & 9.11 & $-0.47$ $[-0.95, +0.00]$ & \best{20.93} & \best{0.827} & 0.120 & 12.5 & 3.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figs/report_results.pdf}
+\caption{(a) FiveK test error for different numbers of references (95\% intervals). (b) What the loop
+changes after the first step, per test photo; above zero is worse. (c) Mean critic score and true error
+of three known results on 50 development photos. The critic ranks the expert's own retouch last.}
+\label{fig:results}
+\end{figure}
+
+\subsection{Reference styling: the first step does the work}
+\label{sec:fivek}
+
+\textbf{The agent clearly beats one VLM call.} Its error is lower by $5.40\,\dE$ ($95\%$ interval $4.39$
+to $6.41$, $p=1.6\times10^{-14}$) and it wins on 86 of 100 photos (Table~\ref{tab:fivek}). On its own
+this would look like a success for the loop. It is weak evidence, however, because \emph{doing nothing}
+also beats the single call by $4.93$. Full-strength edits overshoot: they copy the colours of other
+scenes.
+
+\textbf{The loop adds nothing to its own first step.} The full agent and the first step differ by $+0.04$
+($[-0.17, +0.25]$, $p=0.22$). The loop is not idle: it changes 44 of 100 photos, but makes 29 of them
+worse and 15 better (Figure~\ref{fig:results}b). Over no edit, the first step has a small gain
+($p=0.024$), while the agent's lead is not reliable ($p=0.31$), and the agent ends up worse than the
+untouched photo on 47 of 100.
+
+\textbf{More references help, one is not enough.} Every editing system improves with $K$
+(Figure~\ref{fig:results}a). At $K=1$ the loop is harmful ($+1.11$ over its first step,
+$p=1.1\times10^{-4}$): it chases the statistics of a single other scene. From $K=3$ on it makes no
+measurable difference.
+
+\textbf{Cost.} Everything ran locally, so the API cost was zero. At the hosted price of the same model
+(US\$0.085 and US\$0.125 per million input and output tokens on OpenRouter, 31~December 2026), the agent
+would cost about US\$0.0005 per photo and one VLM call US\$0.0002. The first step costs nothing.
+
+\subsection{Instruction edits: safer, not more successful}
+\label{sec:instruction}
+
+\begin{table}[t]
+\centering
+\caption{Instruction edits on 150 MagicBrush test edits (left) and combined requests on 30 Unsplash
+photos (right). ``Done'' and ``natural'' are 1--5 ratings by an independent VLM judge.}
+\label{tab:instruction}
+\vspace{4pt}
+\small
+\setlength{\tabcolsep}{3.1pt}
+\begin{tabular}{lccccc@{\hskip 10pt}cccc}
+\toprule
+& \multicolumn{5}{c}{MagicBrush} & \multicolumn{4}{c}{Combined requests} \\
+\cmidrule(r{8pt}){2-6}\cmidrule{7-10}
+System & L1 \down & CLIP \up & DINO \up & Leakage \down & Success \up & Style gap \down & Done \up & Natural \up & Time (s) \\
+\midrule
+No edit     & \best{0.045} & 0.936 & \best{0.905} & \best{0.00} & 17\% & 0.396 & 1.17 & \best{4.40} & 0.0 \\
+Single pass & 0.088 & 0.908 & 0.850 & 9.81 & 26\% & \best{0.173} & \best{1.97} & 3.37 & 14.4 \\
+Full agent  & 0.051 & \best{0.937} & 0.903 & 1.44 & \best{30\%} & 0.189 & \best{1.97} & 3.90 & 61.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The mask does its job.} Change outside the object drops from $9.81$ to $1.44$
+($p=6\times10^{-26}$, Table~\ref{tab:instruction}). Success rises only from 26\% to 30\%, which is not a
+reliable difference ($p=0.29$). Two warnings apply. Leaving the photo unchanged has the lowest L1, since
+most pixels should not change; and the judge calls 17\% of \emph{unedited} photos a success, so its
+ratings are noisy. Figure~\ref{fig:cup} shows the trade-off.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figs/instruction_example.png}
+\caption{``Make the cup blue'' on a scikit-image sample photo. The single pass does the job but repaints
+the scene: the handle and the spoon are gone. Our loop judged its three attempts as failures and returned the
+photo unchanged, which is safe but not what was asked.}
+\label{fig:cup}
+\end{figure}
+
+\textbf{On combined requests the loop is slower and people do not prefer it.} The agent and a single
+pass reach the same style gap ($p=0.60$) and the same instruction rating. The agent looks more natural
+($+0.53$, $p=0.018$) but takes four times as long. In a blind study, 12 people outside the team each
+compared 20 pairs. They chose the agent in 33\% of 240 answers ($95\%$ interval 16\% to 51\%), and it won
+6 photos against 14 ($p=0.069$). Caution may explain part of this: on five photos the loop gave up,
+returned no local edit, and received 1 of 60 votes. We also asked an independent VLM
+\citep{mistral2025ministral} to compare the Unsplash pairs, but it changed its choice on 24 of 30 when we
+swapped their order, so we do not use that vote and
+read its ratings with care.
+
+\subsection{Ablations}
+\label{sec:ablation}
+
+\begin{table}[t]
+\centering
+\caption{Ablations on the first 20 FiveK development photos, $K=5$. ``Difference'' is the paired change
+in $\dE$ from the full agent (95\% interval); positive is worse. ``Edited'' counts photos where the
+loop changed its starting image.}
+\label{tab:ablation}
+\vspace{4pt}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccccc}
+\toprule
+Variant & $\dE$ \down & Difference & $p$ & Calls & Edited \\
+\midrule
+Full agent                                & 9.57 & ---                       & ---  & 3.3 & 5 \\
+\midrule
+No loop (first step only)                 & \best{9.51} & $-0.06$ $[-0.22, +0.04]$ & 0.50 & 0   & --- \\
+No critic (one planned call, unchecked)   & 10.12 & $+0.55$ $[-0.17, +1.26]$ & 0.18 & 1.0 & 17 \\
+No VLM judge (numeric critic only)        & 9.56  & $-0.02$ $[-0.17, +0.11]$ & 0.89 & 1.8 & 4 \\
+No numeric critic (VLM judge only)        & 9.71  & $+0.14$ $[-0.13, +0.46]$ & 0.35 & 4.4 & 3 \\
+No steering of slider directions          & 9.63  & $+0.05$ $[-0.04, +0.19]$ & 0.50 & 3.7 & 2 \\
+Words instead of numbers (no steering)    & 9.76  & $+0.18$ $[-0.18, +0.74]$ & 0.92 & 4.6 & 1 \\
+Region-aware first step                   & 10.12 & $+0.55$ $[-0.23, +1.41]$ & 0.35 & 3.7 & 10 \\
+\midrule
+One VLM call instead of the agent (B2)    & 16.39 & $+6.82$ $[+4.67, +9.16]$ & $<10^{-4}$ & 1.0 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{No single part of the loop makes a clear difference} (Table~\ref{tab:ablation}). Every interval
+includes zero except for replacing the agent with one VLM call. The largest shifts point the expected
+way: without a critic, the planner's edits go through on 17 of 20 photos and the error rises by $0.55$.
+So the critic mainly \emph{prevents harm}. Removing the VLM judge almost halves the calls and changes
+nothing we can measure. With 20 photos, and only a few changed by most variants, this table can reveal
+large effects only: it does not show that the parts are equal.
+
+\section{Discussion: Why the Loop Does Not Win}
+\label{sec:why}
+
+\begin{figure}[t]
+\centering
+\localfigure{../../data/report_figs/loop_hurts.png}{scripts/make\_report\_figs.py}
+\caption{The development photo that the loop hurts most. Its edits lower the critic's style gap ($0.64$
+to $0.47$) while the true error rises ($7.77$ to $9.11$): the loop warms a sunset that the expert
+kept blue. The references (three of five shown) say nothing about this scene. Photos: MIT-Adobe FiveK
+\citep{bychkovsky2011fivek}.}
+\label{fig:example}
+\end{figure}
+
+\textbf{The critic does not point at the expert.} A loop moves only where its score points, so we asked
+what the score thinks of three known results (Figure~\ref{fig:results}c). It ranks a full histogram match
+above the expert's own retouch on 40 of 50 development photos, although that match has the largest error.
+It ranks the expert above no edit on only 17. Across a fixed grid of candidate edits, the style gap has
+no useful rank correlation with the true error (mean Spearman $-0.08$), while the penalty for large edits
+does ($0.51$). Combining them, as our score does, gives $0.15$, \emph{worse} than the penalty alone.
+
+\textbf{The references do not hold the answer.} In the five worst development photos, the expert made a
+choice for that scene, such as a darker portrait or the removal of a warm cast, that no other photo
+reveals (Appendix~\ref{app:errors}). Figure~\ref{fig:example} shows the effect. The tools are probably not
+the limit: always picking the best of 24 candidate edits \emph{with} the expert's image in hand would reach
+$7.05$ on development photos, against $10.62$ for no edit.
+
+\textbf{Was the single call a fair baseline?} It answers the question we started with, but it is not the
+strongest one. We revised its prompt once on development photos and then left it alone, and it may choose any
+strength, while the agent starts from a strength that we had picked. Strength alone explains a lot: on
+development photos, a histogram match scores $16.16$ at full strength and $10.04$ at a quarter of it, against
+$10.62$ for no edit. This is why we judge the loop against its own first step and not against the single call.
+
+\textbf{What we learned while building it.} Three failures shaped the design. (i)~Our first score charged
+more for an edit than a correction could earn, so 47 of 50 photos came back unchanged; we now measure the
+cost from the first step. (ii)~The judge first accepted broken instruction edits with full marks; it must
+now name defects before scoring, and no edit is reported as verified. (iii)~The router ignored the
+references on all 52 combined requests, so we forced both paths in that experiment and later fixed the
+router. Each fix made the agent more usable or more honest. None made the loop beat its first step.
+
+\textbf{When could a loop help?} Our results suggest two conditions. The critic must rank good results
+above bad ones, which can be tested cheaply \emph{before} the loop is built: score a few known results and
+compare the ranking with the truth, as in Figure~\ref{fig:results}c. And the start must leave something to
+gain that the critic can see. Local edits meet the second condition, since a wrong object or a leak is
+visible, and there the mask, which enforces the rule instead of judging it, gave our clearest improvement.
+
+\section{Limitations}
+\label{sec:limits}
+
+\textbf{One expert, one distance.} FiveK scores measure closeness to one person's taste. A different good
+edit is punished and a timid one is rewarded, which is why we always report no edit.
+\textbf{One small model.} We tested the loop with one 9B VLM; a larger or trained planner, or a critic
+learned from people, may behave differently. \textbf{Weak judges.} The success rate on MagicBrush comes
+from the same model that judges inside the loop, which may favour the agent. \textbf{Small studies.} The
+ablations use 20 photos, and the human study uses 20 photos that we chose ourselves, with one look and
+one question for style and edit together. \textbf{Not run:} CLIP-T on MagicBrush, a sweep over the
+number of rounds, and a comparison of model sizes.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We built a photo styling agent that plans, edits, measures and retries, and tested what the retrying is
+worth. The agent beats a single VLM call by a wide margin, but so does its first step, a weak measured
+colour match that costs no model call. Our evidence points to the critic: it rewards matching other scenes,
+not what the expert would do with this one. For this task we therefore recommend the first
+step alone, and a mask for local edits. The next thing to improve is the critic, not the planner: for
+example, one learned from pairs of photos that people or experts have ranked.
+
+\subsubsection*{Author Contributions}
+\textbf{Sezer Aptourachman} led the agent: model comparison and choice, planner, critic, judge and loop
+design, data pipeline and baselines, ablations, the FiveK and MagicBrush test runs, and the notebook.
+\textbf{M.~Do\u{g}ukan Din\c{c}o\u{g}uz} led the vision tools: full-resolution transfer and mask handling,
+the VLM client, debugging and hardening of the code and tests, cross-platform replay, and the error
+analysis. \textbf{Ali Sarp} led testing and the user-facing side: the combined-request experiment, the
+independent judge, the human study, and testing and improving the trace viewer.
+
+\label{lastbodypage}
+\clearpage
+
+\subsubsection*{AI Use Statement}
+We used a generative AI coding assistant throughout this project: to write and debug a large part of the
+code and tests, to write and run experiment scripts, to analyse results, to review code, and to draft
+documentation, the notebook and this report. The VLMs described in the paper are part of the system under
+study. The team set the goals, chose the direction, reviewed and merged the changes, and ran the human
+study. The reported numbers are computed from result files by scripts in the repository. We take
+responsibility for the final content of this work.
+
+\subsubsection*{Ethics Statement}
+The human study was voluntary and anonymous. Participants were told its purpose, agreed to the use of
+their answers, and gave no names or e-mail addresses. FiveK is used under its research licences. Unsplash
+Lite photos were neither shown to raters nor published, as the dataset's terms require. No dataset
+photos are stored in the repository.
+
+\subsubsection*{Reproducibility Statement}
+The code, fixed splits, configurations, prompts and per-photo results are in the project repository, and
+its README lists the command for every experiment. The notebook replays saved model answers, so it runs
+without a model server. Appendix~\ref{app:data} describes how FiveK was rendered. An earlier attempt
+at the FiveK test run was interrupted; all reported test numbers come from the complete restart.
+
+\bibliography{../references}
+\bibliographystyle{iclr2027_conference}
+
+\appendix
+\clearpage
+
+\section{Choice of the Vision--Language Model}
+\label{app:model}
+
+Table~\ref{tab:model} gives the comparison behind Section~\ref{sec:system}. Each model answered the same 10
+prompts (describe a photo, choose settings, judge an edit) with one to three images, on an RTX~5080 Laptop
+GPU with 16\,GB. Averages include failed calls, which ran long. Inkling~2~Mini needed corrected stop
+strings; as downloaded it returned no valid answer. Larger models (Qwen3.8-27B, Inkling~2 Small) and the
+unquantized Qwen3-VL-8B do not fit this GPU. The test does not measure how good the chosen edits are.
+
+\begin{table}[h]
+\centering
+\caption{Local VLMs compared before building the agent.}
+\label{tab:model}
+\vspace{4pt}
+\small
+\begin{tabular}{lccc}
+\toprule
+Model & Valid JSON \up & Seconds per call \down & GPU memory (GB) \down \\
+\midrule
+\texttt{qwen3.5:9b} (Q4\_K\_M), chosen & \best{10/10} & \best{3.8} & \best{5.8} \\
+\texttt{qwen3-vl:8b} (Q4\_K\_M)        & 9/10 & 18.3 & 6.6 \\
+Inkling 2 Mini (UD-Q2\_K\_XL)          & 9/10 & 27.9 & 9.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Number of References}
+\label{app:k}
+
+\begin{table}[h]
+\centering
+\caption{FiveK test, 100 photos: mean $\dE$ (95\% interval) for each number of references. No edit scores
+9.58 (8.77--10.46). The last row is the paired difference between the full agent and its first step.}
+\label{tab:k}
+\vspace{4pt}
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lcccc}
+\toprule
+System & $K=1$ & $K=3$ & $K=5$ & $K=10$ \\
+\midrule
+Histogram match (B1) & 19.99 (18.50--21.59) & 16.62 (15.50--17.79) & 15.82 (14.77--16.90) & 15.20 (14.26--16.17) \\
+One VLM call (B2)    & 16.89 (15.57--18.32) & 15.27 (14.11--16.45) & 14.51 (13.53--15.52) & 13.79 (12.89--14.72) \\
+First step only      & \best{9.55} (8.83--10.33) & \best{9.17} (8.47--9.94) & \best{9.07} (8.39--9.83) & \best{8.98} (8.28--9.75) \\
+Full agent           & 10.66 (9.82--11.54) & 9.30 (8.59--10.05) & 9.11 (8.42--9.85) & 9.00 (8.34--9.72) \\
+\midrule
+Loop's effect        & $+1.11$ & $+0.13$ & $+0.04$ & $+0.02$ \\
+\quad 95\% interval  & $[+0.59, +1.67]$ & $[-0.06, +0.32]$ & $[-0.17, +0.25]$ & $[-0.20, +0.22]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Full-Resolution Transfer}
+\label{app:fullres}
+
+The loop works at 512 pixels, so the accepted edit must be carried to the camera's resolution without
+losing detail.
+\begin{itemize}
+\item \textbf{Global colour edits} are fitted by a smooth $17^3$ 3D look-up table and applied to the full
+photo. On 12 FiveK photos (10.1\,MP on average) the result differs from the accepted small photo by
+$0.67\,\dE$, where rendering at the two sizes alone gives $0.23$. Fine detail is kept (correlation $0.98$
+with the original, against $0.26$ for plain upscaling).
+\item \textbf{Edits that differ by region} cannot be written as one look-up table. For these we fit a
+$16\times16\times8$ bilateral grid of affine colour transforms \citep{chen2016bgu}. Its coarse grid still
+softens sharp borders between regions.
+\item \textbf{Instruction edits} are upscaled inside the mask only. On 6 photos (9.5\,MP on average) the
+difference is $0.30\,\dE$ and the detail outside the mask is unchanged.
+\end{itemize}
+Regions for the region-aware first step come from SegFormer \citep{xie2021segformer} with a skin filter
+and feathered borders.
+
+\section{Data Preparation}
+\label{app:data}
+
+\textbf{FiveK rendering.} Every camera file is developed with the same pinned settings (\texttt{rawpy}
+0.28.0, camera white balance, 8-bit sRGB, automatic brightness). Expert~C's 16-bit ProPhoto RGB files are
+converted to sRGB with their embedded profile. Lightroom crops the frame and our renderer does not, so each
+pair is aligned with SIFT matches; a pair is kept only if at most 1 pixel of shift remains at 1024 pixels.
+One of 200 frozen test photos failed. All reported test results use the first 100 frozen test photos.
+
+\textbf{Splits.} Of 400 FiveK photos, 50 are for development, 200 for testing and 150 for references. The
+MagicBrush edits are first-turn edits, split by source image. Unit tests check that targets and references
+never overlap.
+
+\section{Error Analysis}
+\label{app:errors}
+
+Table~\ref{tab:errors} lists the worst 10\% of the 50 development photos. In all five, the main cause is that
+the references do not show what the expert did with this scene. Using the expert's own retouch of the photo as
+the reference would cut the error to between $2.8$ and $6.4$, so the tools could have come much closer. In all
+five the critic also scores the expert's version far below ours; over all 50 photos it does so on 48.
+Figure~\ref{fig:errors} shows two of these photos, with the ones that the loop hurt and helped most.
+
+\begin{table}[h]
+\centering
+\caption{The five worst development photos ($K=5$). ``Expert as reference'' is the error if the wanted
+result itself were the reference.}
+\label{tab:errors}
+\vspace{4pt}
+\small
+\begin{tabular}{lccccc}
+\toprule
+& \multicolumn{3}{c}{$\dE$ \down} & \multicolumn{2}{c}{Critic score \up} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+Photo & Full agent & No edit & Expert as reference & Agent's result & Expert's retouch \\
+\midrule
+\texttt{a4478} & 22.89 & 23.43 & 4.96 & $-0.34$ & $-1.72$ \\
+\texttt{a0236} & 21.95 & 19.46 & 4.21 & $-0.39$ & $-1.32$ \\
+\texttt{a1509} & 18.08 & 21.55 & 2.77 & $-0.36$ & $-0.84$ \\
+\texttt{a0644} & 16.43 & 19.53 & 6.37 & $-0.48$ & $-0.85$ \\
+\texttt{a0061} & 15.53 & 16.66 & 5.29 & $-0.12$ & $-0.98$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{minipage}{0.86\linewidth}
+\localfigure{../../data/error_figs/selected_4_cases.png}{scripts/make\_error\_figs.py}
+\end{minipage}
+\caption{Four development photos: two of the worst (\texttt{a4478}, \texttt{a1509}), the one the loop hurt
+most (\texttt{a4715}) and the one it helped most (\texttt{a3570}). Photos: MIT-Adobe FiveK
+\citep{bychkovsky2011fivek}.}
+\label{fig:errors}
+\end{figure}
+
+\end{document}
