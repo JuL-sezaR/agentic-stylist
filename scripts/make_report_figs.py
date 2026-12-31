@@ -2,12 +2,14 @@
 
     uv run python scripts/make_report_figs.py
 
-Writes docs/figs/report_results.pdf from the committed CSVs. If the FiveK images and the agent's dev
-outputs are on this computer, it also writes data/report_figs/loop_hurts.png, which stays out of git
+Writes docs/report/figures/report_results.pdf from the committed CSVs. If the FiveK images and the agent's dev
+outputs are on this computer, it also writes loop_hurts.png and copies the error cases made by
+make_error_figs.py into the same folder; those two stay out of git
 because dataset pixels are never committed (docs/data.md).
 """
 
 import json
+import shutil
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -16,7 +18,8 @@ import pandas as pd
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-RESULTS, FIGS, PRIVATE = ROOT / "results", ROOT / "docs" / "figs", ROOT / "data" / "report_figs"
+RESULTS, FIGS = ROOT / "results", ROOT / "docs" / "report" / "figures"
+ERROR_CASES = ROOT / "data" / "error_figs" / "selected_4_cases.png"
 FIVEK = ROOT / "data" / "fivek" / "srgb"
 EXAMPLE = "a4715-Duggan_090503_8760"  # the dev photo the loop hurt most (docs/error-analysis.md)
 WIDTH = 5.5  # inches, the ICLR text width
@@ -138,9 +141,8 @@ def example_row() -> None:
         axis.axis("off")
         if row == 0:
             axis.set_title("Refs", fontsize=7.5)
-    PRIVATE.mkdir(parents=True, exist_ok=True)
-    fig.savefig(PRIVATE / "loop_hurts.png", dpi=300)
-    print(f"wrote {PRIVATE / 'loop_hurts.png'}")
+    fig.savefig(FIGS / "loop_hurts.png", dpi=300)
+    print(f"wrote {FIGS / 'loop_hurts.png'}")
 
 
 def main() -> None:
@@ -153,6 +155,8 @@ def main() -> None:
     fig.savefig(FIGS / "report_results.pdf", metadata={"CreationDate": None})
     print(f"wrote {FIGS / 'report_results.pdf'}")
     example_row()
+    if ERROR_CASES.is_file():
+        shutil.copy(ERROR_CASES, FIGS)
 
 
 if __name__ == "__main__":
