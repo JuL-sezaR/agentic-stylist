@@ -279,3 +279,8 @@ def test_keep_invalid_caches_no_answer_so_re_run_makes_no_call(tmp_path, monkeyp
             vlm.ask([], "warm?", Answer, cache_dir=tmp_path, keep_invalid=True)
 
     assert len(made) == 1
+
+
+def test_ollama_host_with_scheme_keeps_default_port(monkeypatch):
+    monkeypatch.setenv("OLLAMA_HOST", "https://tunnel.example.com")
+    assert vlm._chat_url() == "https://tunnel.example.com/api/chat"

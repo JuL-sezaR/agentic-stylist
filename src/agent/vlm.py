@@ -41,11 +41,12 @@ def _chat_url() -> str:
     host = os.environ.get("OLLAMA_HOST", "").strip()
     if not host:
         return OLLAMA_URL
-    if not host.startswith(("http://", "https://")):
+    has_scheme = host.startswith(("http://", "https://"))
+    if not has_scheme:
         host = f"http://{host}"
     parsed = urllib.parse.urlsplit(host)
     netloc = parsed.netloc
-    if parsed.port is None and parsed.hostname:
+    if not has_scheme and parsed.port is None and parsed.hostname:
         host_part = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
         userinfo = ""
         if parsed.username is not None:
