@@ -1,0 +1,10 @@
+# build files; the PDF shows FiveK photos, which are never committed (docs/data.md)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+main.pdf
