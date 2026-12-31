@@ -32,7 +32,7 @@ EXTRA_CASES = [
 ]
 
 SELECTED_4_IDS = (
-    "a4478-IMG_4607",
+    "a4478-_DSC9389",
     "a1509-dvf_034",
     "a4715-Duggan_090503_8760",
     "a3570-IMG_6624",
@@ -189,7 +189,10 @@ def main() -> None:
     sheet = render_contact_sheet(cases, metrics=metrics, outputs_dir=outputs_dir, dest=args.out)
     print(f"wrote {sheet}")
     case_map = dict(cases)
-    selected = [(cid, case_map[cid]) for cid in SELECTED_4_IDS if cid in case_map]
+    missing_selected = [cid for cid in SELECTED_4_IDS if cid not in case_map]
+    if missing_selected:
+        raise ValueError(f"SELECTED_4_IDS missing from case list: {missing_selected}")
+    selected = [(cid, case_map[cid]) for cid in SELECTED_4_IDS]
     compact = render_contact_sheet(
         selected,
         metrics=metrics,

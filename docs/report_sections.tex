@@ -108,8 +108,8 @@ $2.4\times$ the cold-cache latency ($12.5$\,s vs.\ $5.2$\,s per photo, $3.2$ vs.
 \texttt{results/cost.csv}). However, nearly all of this gain comes from the non-agentic starting
 step: \texttt{start\_only} achieves $\Delta E_{00} = 9.07$ versus $9.11$ for the full agent, and
 at $K=1$ the loop degrades quality ($10.66$ vs.\ $9.55$, $+1.11\,\Delta E_{00}$). Over doing
-nothing (B0, $9.58$), the agent's small lead ($-0.47\,\Delta E_{00}$) is modest relative to the
-$95\%$ CI width.
+nothing (B0, $9.58$), the agent's small lead ($-0.47\,\Delta E_{00}$) is not statistically
+significant ($p = 0.31$).
 
 \begin{table}[t]
 \centering
@@ -155,7 +155,8 @@ entirely (\texttt{single round, no critic}) worsens $\Delta E_{00}$ by $+0.55$; 
 statistics with VLM-written reference descriptions (\texttt{words for ref numbers}) adds $+0.18$;
 and starting from \texttt{region\_match} degrades $\Delta E_{00}$ ($+0.25$ alone, $+0.55$ with
 loop) and LPIPS ($p = 0.012$). Crucially, \texttt{start alone} ($9.51$) again matches or slightly
-beats the full agent ($9.57$, $p = 0.50$).
+beats the full agent ($9.57$, $p = 0.50$), and none of the $\Delta E_{00}$ differences against
+the full agent are statistically significant ($p = 0.18$ to $0.92$).
 
 \begin{table}[t]
 \centering
@@ -190,7 +191,7 @@ $17.3\%$ of \emph{unedited} test photos ($23\%$ on dev) as completed.
 
 \begin{table}[t]
 \centering
-\caption{Experiment~2 on $150$ frozen MagicBrush test turns (mean and $95\%$ bootstrap CI).}
+\caption{Experiment~2 on $150$ frozen MagicBrush test turns (means).}
 \label{tab:magicbrush_test}
 \small
 \begin{tabular}{lccccccc}
